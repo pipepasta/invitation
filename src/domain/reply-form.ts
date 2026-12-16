@@ -1,5 +1,6 @@
 import type { Answers, Guest, GuestId, Submission } from './answers';
 import { ADDRESS_MAX_LENGTH, type Field, type FieldKey, invitationFields, type Value } from './fields';
+import { normalizePostalCode } from './postal-code';
 import { guestFieldsFor, isRequired } from './required';
 
 /** The reply form as posted: text by input name. */
@@ -17,11 +18,6 @@ export function inputName(guestId: GuestId | null, key: FieldKey): string {
 /** The two inputs of an address field. */
 export function addressInputNames(name: string): { postalCode: string; address: string } {
   return { postalCode: `${name}.postalCode`, address: `${name}.address` };
-}
-
-/** Reads a postal code typed as 650-0042, ６５０－００４２ or 〒6500042 as seven ASCII digits. */
-export function normalizePostalCode(text: string): string {
-  return text.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/[\s〒\-‐－ー−]/g, '');
 }
 
 /** 6500042 as 650-0042. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Answers, changedAnswers, type Guest, type GuestId } from './answers';
 import { findField, parseValue } from './fields';
-import { normalizePostalCode, parseReply, replyFieldsFrom } from './reply-form';
+import { parseReply, replyFieldsFrom } from './reply-form';
 
 const adult: Guest = { id: 'adult' as GuestId, kind: 'adult' };
 const partner: Guest = { id: 'partner' as GuestId, kind: 'adult' };
@@ -172,16 +172,5 @@ describe('replyFieldsFrom', () => {
 
     expect(fields['address.postalCode']).toBe('100-0001');
     expect(changedAnswers(answers, ok(fields, [adult, child]))).toEqual([]);
-  });
-});
-
-describe('normalizePostalCode', () => {
-  it.each([
-    ['650-0042', '6500042'],
-    ['６５０－００４２', '6500042'],
-    ['〒650 0042', '6500042'],
-    ['abc', 'abc'],
-  ])('reads %s as %s', (typed, read) => {
-    expect(normalizePostalCode(typed)).toBe(read);
   });
 });

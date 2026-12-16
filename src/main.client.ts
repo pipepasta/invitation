@@ -3,6 +3,7 @@
 import './guest/guest.css';
 import { cardInEnvelope, startOpening } from './guest/client/opening';
 import { bakePapers, type PaperKind } from './guest/client/paper';
+import { startReplyCard } from './guest/client/reply';
 import { startCountdown, startOrb } from './guest/client/scenery';
 
 const card = document.getElementById('inv');
@@ -19,6 +20,7 @@ if (card) {
   }
   const cardDecoded = bakePapers(papers);
   if (stage && copy) startOpening(stage, card, copy, cardDecoded);
+  startReplyCard();
   startOrb();
   startCountdown();
 }
