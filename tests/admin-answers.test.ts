@@ -392,3 +392,46 @@ describe('the invitation list', () => {
     expect(tableRows(html, '出欠の集計')[2]).toEqual(['合計', '6', '1', '3', '10']);
   });
 });
+
+describe('the guest sheet', () => {
+  const tokyoLine = '〒100-0001 東京都千代田区千代田1-1';
+  const kobeLine = '〒650-0042 兵庫県神戸市中央区波止場町';
+
+  it('lists each active guest of an active invitation with their answers as a person reads them', async () => {
+    await seedDataset();
+
+    const { html } = await app.open('/admin/guests');
+
+    expect([...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map(([, th]) => th)).toEqual([
+      '招待（宛名）',
+      '名前',
+      '区分',
+      'ご出欠',
+      'アレルギー・苦手な食材',
+      'お食事',
+      'ご住所',
+    ]);
+    expect(tableRows(html, 'ゲスト一覧')).toEqual([
+      ['試験 一郎 様／一子 様', '試験 一郎', '大人', '出席', 'えび', '', tokyoLine],
+      ['試験 一郎 様／一子 様', '試験 一子', '大人', '出席', '', '', tokyoLine],
+      ['試験 二郎 様 ご家族様', '試験 二郎', '大人', '欠席', '', '', kobeLine],
+      ['試験 二郎 様 ご家族様', '試験 二子', '大人', '出席', '', '', kobeLine],
+      ['試験 二郎 様 ご家族様', '試験 二太', '子ども', '出席', '', '取り分け', kobeLine],
+      ['試験 三郎 様', '試験 三郎', '大人', '', '', '', ''],
+      ['試験 三郎 様', '試験 三太', '子ども', '', '', '', ''],
+      ['試験 四郎 様', '試験 四郎', '大人', '出席', '', '', ''],
+      ['試験 四郎 様', '試験 四太', '子ども', '出席', '', '', ''],
+      ['試験 四郎 様', '試験 四子', '大人', '', '', '', ''],
+    ]);
+  });
+
+  it('carries no message, and nothing that could write', async () => {
+    await seedDataset();
+
+    const { html } = await app.open('/admin/guests');
+
+    expect(html).not.toContain('ひみつのメッセージ');
+    expect(html).not.toContain('メッセージ</th>');
+    expect(html).not.toMatch(/<(form|button|input|textarea|select)\b/);
+  });
+});

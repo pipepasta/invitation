@@ -43,7 +43,7 @@ async function createInvitation(addresseeJa = '試験 太郎 様／花子 様') 
 }
 
 describe('access', () => {
-  it.each(['/admin', '/admin/invitations/new'])('refuses %s without an Access token', async (path) => {
+  it.each(['/admin', '/admin/invitations/new', '/admin/guests'])('refuses %s without an Access token', async (path) => {
     expect((await app.request(path, {}, { signedIn: false })).status).toBe(403);
   });
 
