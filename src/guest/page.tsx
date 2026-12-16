@@ -20,11 +20,12 @@ const FONTS =
   '&family=Pinyon+Script&family=Shippori+Mincho:wght@400;500&display=swap';
 
 // Runs before the page paints. With JS the envelope covers the page until the client opens it,
-// except on a return visit to an invitation opened here before, which lands on the reply card.
+// except on a return visit to an invitation opened here before, which lands on the reply card
+// unless ?envelope=1 asks for the envelope again.
 // Should the client never start (a failed load), the page unlocks so the invitation stays readable.
 const HEAD_SCRIPT = `{const h=document.documentElement;h.classList.add('js');
 if(!h.classList.contains('landed')){let back=false;
-try{back=!!h.dataset.remember&&localStorage.getItem(h.dataset.remember)!==null}catch(e){}
+try{back=!!h.dataset.remember&&localStorage.getItem(h.dataset.remember)!==null&&!/[?&]envelope=/.test(location.search)}catch(e){}
 h.classList.add(...(back?['landed','returning']:['locked']))}
 history.scrollRestoration='manual';
 const unlock=()=>h.classList.remove('js','locked');

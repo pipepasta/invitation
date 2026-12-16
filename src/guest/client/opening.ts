@@ -137,8 +137,21 @@ export function startOpening(stage: HTMLElement, card: HTMLElement, copy: HTMLEl
     stage.remove();
     html.classList.remove('locked', 'returning');
     html.classList.add('landed');
-    if (again) again.hidden = true;
+    if (again) again.hidden = false;
   }
+
+  // The envelope again is a fresh load: the opening rewrites too much of the page to wind back.
+  const here = new URL(location.href);
+  if (here.searchParams.has('envelope')) {
+    here.searchParams.delete('envelope');
+    history.replaceState(history.state, '', here);
+  }
+  again?.addEventListener('click', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('envelope', '1');
+    url.hash = '';
+    location.assign(url);
+  });
 
   async function open() {
     if (opening || !ready) return;
@@ -172,11 +185,5 @@ export function startOpening(stage: HTMLElement, card: HTMLElement, copy: HTMLEl
   const url = stage.dataset.openedUrl;
   if (url) navigator.sendBeacon(url);
   landOnReplyCard();
-  if (!again) return;
-  again.hidden = false;
-  again.addEventListener('click', () => {
-    html.classList.remove('landed', 'returning');
-    html.classList.add('locked');
-    scrollTo(0, 0);
-  });
+  if (again) again.hidden = false;
 }
