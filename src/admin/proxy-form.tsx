@@ -70,7 +70,7 @@ export function ProxyForm({
       {invitationFields.map((field) => (
         <ProxyInput {...proxy} field={field} guestId={null} label={field.label} />
       ))}
-      <button type="submit">代理の回答を保存する</button>
+      <button type="submit">代理で回答する</button>
     </form>
   );
 }

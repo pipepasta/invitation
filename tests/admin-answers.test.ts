@@ -97,6 +97,10 @@ describe('answering on a guest’s behalf', () => {
     expect(html).toContain('代理の回答を保存しました：試験 太郎 様／花子 様');
     expect(html).toContain('状態：<span id="answer-status">未記入あり</span>');
     expect(html).toContain('未記入：試験 花子 様のお食事、ご住所');
+    // An agent finds a button by its text, which Playwright matches as a substring by default.
+    const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(([, text]) => text ?? '');
+    expect(buttons).toContain('代理で回答する');
+    expect(buttons.filter((a) => buttons.some((b) => a !== b && b.includes(a)))).toEqual([]);
   });
 
   it('appends only the fields a later save changes, and nothing for a form sent unchanged', async () => {
