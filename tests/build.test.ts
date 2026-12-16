@@ -1,5 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,35 @@ describe('build', { timeout: 120_000 }, () => {
     const code = files.map((f) => readFileSync(join(f.parentPath, f.name), 'utf8')).join('\n');
     expect(code).toContain('Cf-Access-Jwt-Assertion');
     expect(code).not.toContain('local-dev');
+  });
+
+  it('lets browsers keep hashed assets but never pages', async () => {
+    expect(viteBuild(exampleEnv).status).toBe(0);
+    const port = await new Promise<number>((done) => {
+      const probe = createServer().listen(0, () => {
+        const { port } = probe.address() as { port: number };
+        probe.close(() => done(port));
+      });
+    });
+    const preview = spawn(process.execPath, [viteBin, 'preview', '--port', String(port), '--strictPort'], {
+      cwd: root,
+      env: { ...process.env, RSVP_TARGET: 'stg' },
+    });
+    const get = (path: string) => fetch(`http://localhost:${port}${path}`);
+    try {
+      for (let i = 0; i < 100; i++) {
+        if (await get('/').then(() => true, () => false)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const [asset] = readdirSync(join(root, '.cloudflare/output/v1/workers/default/assets/assets'));
+
+      for (const path of ['/', '/nope', '/admin']) {
+        expect((await get(path)).headers.get('cache-control'), path).toBe('private, no-store');
+      }
+      expect((await get(`/assets/${asset}`)).headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    } finally {
+      preview.kill();
+    }
   });
 
   it('runs the client PII check after `npm run build` and passes on the real build', () => {
