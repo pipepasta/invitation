@@ -8,6 +8,9 @@ node_modules
 dist
 .void
 .cloudflare
+# Wrangler's local state. `vite preview` writes .wrangler/deploy/config.json and removes it on a
+# clean exit; a killed preview leaves it behind.
+.wrangler
 
 # local env files (secrets, private content paths)
 .env
