@@ -72,6 +72,7 @@ export const guestFields = fields.filter((f): f is GuestField => f.scope === 'gu
 export const invitationFields = fields.filter((f): f is InvitationField => f.scope === 'invitation');
 
 export type Address = { postalCode: string; address: string };
+export const ADDRESS_MAX_LENGTH = 200;
 export type Value = string | Address;
 
 function valueSchema(input: Input): z.ZodType<Value> {
@@ -87,7 +88,7 @@ function valueSchema(input: Input): z.ZodType<Value> {
     case 'address':
       return z.object({
         postalCode: z.string().regex(/^\d{7}$/),
-        address: z.string().min(1).max(200),
+        address: z.string().min(1).max(ADDRESS_MAX_LENGTH),
       });
   }
 }

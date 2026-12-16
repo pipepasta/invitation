@@ -1,0 +1,58 @@
+// The moving parts of the page around the cards: the rabbits' orb and the countdown.
+import { countdown } from '../format';
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The orb with the two rabbits drifts once, from the lower left of the greeting to the upper right
+ * and off the screen, when the gap below the greeting comes into view.
+ */
+export function startOrb() {
+  const orb = document.getElementById('orbFly');
+  const greeting = document.querySelector<HTMLElement>('.sheet.msg');
+  const sheets = document.querySelector('.sheets');
+  if (!orb || !greeting || !sheets) return;
+  const place = () => {
+    if (orb.classList.contains('go')) return;
+    orb.style.left = `${Math.max(4, greeting.offsetLeft - 14)}px`;
+    orb.style.top = `${greeting.offsetTop + greeting.offsetHeight - 30}px`;
+  };
+  place();
+  const resize = new ResizeObserver(place);
+  resize.observe(sheets);
+  if (reduceMotion) return;
+  const sight = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return;
+      sight.disconnect();
+      resize.disconnect();
+      // Far enough to leave past the right edge of the screen.
+      orb.style.setProperty('--dx', `${innerWidth - orb.getBoundingClientRect().left + 40}px`);
+      orb.classList.add('go');
+    },
+    { rootMargin: '0px 0px -18% 0px', threshold: 1 },
+  );
+  sight.observe(orb);
+  orb.addEventListener('animationend', (event) => {
+    if (event.animationName === 'drift') orb.hidden = true;
+  });
+}
+
+/** Ticks the countdown the server drew, every second until the start. */
+export function startCountdown() {
+  const box = document.querySelector<HTMLElement>('.cd[data-until]');
+  const until = box?.dataset.until;
+  if (!box || !until) return;
+  const cell = (unit: string) => box.querySelector<HTMLElement>(`[data-cd="${unit}"]`);
+  const cells = { days: cell('days'), hours: cell('hours'), minutes: cell('minutes'), seconds: cell('seconds') };
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const tick = () => {
+    const left = countdown(new Date(), until);
+    if (cells.days) cells.days.textContent = String(left.days);
+    if (cells.hours) cells.hours.textContent = pad(left.hours);
+    if (cells.minutes) cells.minutes.textContent = pad(left.minutes);
+    if (cells.seconds) cells.seconds.textContent = pad(left.seconds);
+  };
+  tick();
+  setInterval(tick, 1000);
+}

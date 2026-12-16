@@ -28,6 +28,7 @@ describe('invitationConfigSchema', () => {
 
   it.each([
     ['a missing field', { ...example, og: { title: example.og.title } }],
+    ['no seal image', { ...example, assets: {} }],
     ['an unknown field, such as a typo', { ...example, venue: { ...example.venue, nmaeJa: 'x' } }],
     ['a schedule time without a leading zero', { ...example, schedule: [{ ...example.schedule[0], time: '9:30' }] }],
     ['a start time without a UTC offset', { ...example, event: { ...example.event, startsAt: '2099-01-01T11:00:00' } }],

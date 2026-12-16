@@ -304,6 +304,17 @@ describe('confirm pages', () => {
     expect(html).toContain('URLを作り直し');
   });
 
+  it('links to the guest screen as a preview while the invitation is live', async () => {
+    const id = await createInvitation();
+    const token = (await invitationRow())?.token;
+
+    expect((await app.open(`/admin/invitations/${id}`)).html).toContain(
+      `<a href="/i/${token}?preview=1" target="_blank" rel="noopener">ゲストの画面を開く</a>`,
+    );
+    await confirm(`/admin/invitations/${id}/archive`);
+    expect((await app.open(`/admin/invitations/${id}`)).html).not.toContain('ゲストの画面を開く');
+  });
+
   it('makes one new URL when the same confirm form is sent twice at the same time', async () => {
     const id = await createInvitation();
     const path = `/admin/invitations/${id}/regenerate`;
