@@ -58,6 +58,14 @@ export function InvitationPage({
           URLをコピー
         </button>
         <script>{raw(copyScript)}</script>
+        {!invitation.archivedAt && (
+          <p>
+            {/* ?preview=1: the guest page neither records nor remembers this open. */}
+            <a href={`/i/${invitation.token}?preview=1`} target="_blank" rel="noopener">
+              ゲストの画面を開く
+            </a>
+          </p>
+        )}
         <p>
           <a href={`${base}/regenerate`}>URLを作り直す</a>
         </p>
