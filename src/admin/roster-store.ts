@@ -2,6 +2,7 @@ import { changeSets, guests, invitations, rosterEvents } from '@schema';
 import { type db as appDb, asc, type BatchItem, desc, eq, isNull, sql } from 'void/db';
 import type { AnswerRow } from '../domain/answers';
 import { changedColumns, type Roster, type RosterChange } from '../domain/roster';
+import { guardedChangeSet } from '../store/change-set';
 
 type Db = typeof appDb;
 
@@ -48,13 +49,11 @@ export async function applyRosterChange(
   const statements: BatchItem<'sqlite'>[] = [
     // A new invitation goes in first, so the same create form a second time fails on its id.
     ...(created ? [rowWrite(db, created)] : []),
-    // Values for every change_sets column, in table order (Drizzle's batch cannot bind a raw db.run).
-    // A change set id already saved is inserted again on purpose: its primary key fails the batch.
-    db
-      .insert(changeSets)
-      .select(sql`SELECT ${changeSetId}, ${invitationId}, 'roster', 'admin', ${actorEmail}, ${now.getTime()}, NULL, NULL
-        WHERE ${latestEventId(invitationId)} = ${baseEventId}
-          OR EXISTS (SELECT 1 FROM change_sets WHERE id = ${changeSetId})`),
+    guardedChangeSet(
+      db,
+      { id: changeSetId, invitationId, kind: 'roster', actor: 'admin', actorEmail, now },
+      { latestEventId: latestEventId(invitationId), baseEventId },
+    ),
     ...changes.map((c) =>
       db.insert(rosterEvents).values({
         changeSetId,
