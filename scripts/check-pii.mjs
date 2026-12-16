@@ -3,11 +3,14 @@
 // usage:
 //   node scripts/check-pii.mjs [dir ...]   built client assets (default: the build output).
 //                                          Looks for the couple's names; needs INVITATION_CONTENT.
-//   node scripts/check-pii.mjs --staged    files staged for commit. Looks for the couple's names,
-//                                          email addresses, and files that never belong in git.
+//   node scripts/check-pii.mjs --staged    files staged for commit (the pre-commit hook).
+//   node scripts/check-pii.mjs --tracked   every file git tracks (CI).
+//                                          Both look for the couple's names, email addresses,
+//                                          and files that never belong in git.
 //
 // The names come from the content file in INVITATION_CONTENT, read from the environment or from
-// the untracked .env. With --staged and no content file, only the name check is skipped, and it says so.
+// the untracked .env. With --staged or --tracked and no content file, only the name check is
+// skipped, and it says so.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +22,8 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 // Domains reserved for documentation and tests (RFC 2606, RFC 6761).
 const RESERVED_DOMAIN = /(^|\.)(example\.(com|net|org)|example|test|invalid|localhost)$/i;
 
-const staged = process.argv[2] === '--staged';
+const mode = { '--staged': 'staged', '--tracked': 'tracked' }[process.argv[2]] ?? 'client';
+const inRepo = mode !== 'client';
 const fail = (message) => {
   console.error(`check-pii: ${message}`);
   process.exit(1);
@@ -58,7 +62,14 @@ function namePatterns(file) {
 
 /** [path, text] for each file to check. Staged files are read from the index, as they will be committed. */
 function filesToCheck() {
-  if (staged) {
+  if (mode === 'tracked') {
+    const out = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' });
+    return out
+      .split('\0')
+      .filter(Boolean)
+      .map((path) => [path, readFileSync(path, 'utf8')]);
+  }
+  if (mode === 'staged') {
     const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], {
       encoding: 'utf8',
     });
@@ -78,14 +89,14 @@ function filesToCheck() {
 }
 
 const content = contentFile();
-if (!content && !staged) fail('set INVITATION_CONTENT to the content file the build used.');
+if (!content && !inRepo) fail('set INVITATION_CONTENT to the content file the build used.');
 const patterns = content ? namePatterns(content) : [];
 const files = filesToCheck();
 
 const hits = files.flatMap(([path, text]) => [
-  ...(staged && NEVER_COMMIT.some((rule) => rule.test(path)) ? [`${path}: this file never belongs in git`] : []),
+  ...(inRepo && NEVER_COMMIT.some((rule) => rule.test(path)) ? [`${path}: this file never belongs in git`] : []),
   ...patterns.filter(({ regex }) => regex.test(text)).map(({ term }) => `${path}: ${term}`),
-  ...(staged
+  ...(inRepo
     ? [...text.matchAll(EMAIL)]
         .map(([address]) => address)
         .filter((address) => !RESERVED_DOMAIN.test(address.split('@')[1]))
@@ -94,6 +105,6 @@ const hits = files.flatMap(([path, text]) => [
 ]);
 
 if (hits.length > 0) fail(`private data found:\n${hits.join('\n')}`);
-const scope = staged ? 'staged files' : 'client files';
+const scope = `${mode} files`;
 const nameNote = content ? `names from ${content}` : 'names not checked (no INVITATION_CONTENT)';
-console.log(`check-pii: ${files.length} ${scope} clean; ${nameNote}${staged ? ', email addresses' : ''}.`);
+console.log(`check-pii: ${files.length} ${scope} clean; ${nameNote}${inRepo ? ', email addresses' : ''}.`);

@@ -27,14 +27,15 @@ function repoWithStaged(files: Record<string, string>) {
   return dir;
 }
 
-function checkStaged(dir: string, env: Record<string, string> = {}) {
-  const result = spawnSync(process.execPath, [script, '--staged'], {
+function check(flag: '--staged' | '--tracked', dir: string, env: Record<string, string> = {}) {
+  const result = spawnSync(process.execPath, [script, flag], {
     cwd: dir,
     env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env },
     encoding: 'utf8',
   });
   return { status: result.status, output: result.stdout + result.stderr };
 }
+const checkStaged = (dir: string, env: Record<string, string> = {}) => check('--staged', dir, env);
 
 describe('check-pii --staged', () => {
   it('passes clean files and addresses on reserved example domains', () => {
@@ -99,6 +100,27 @@ describe('check-pii --staged', () => {
     write(dir, { 'src/a.ts': `const to = "${realLookingAddress}";` });
 
     const { status, output } = checkStaged(dir);
+
+    expect(status, output).toBe(0);
+  });
+});
+
+describe('check-pii --tracked', () => {
+  it('refuses an email address in a committed file', () => {
+    const dir = repoWithStaged({ 'src/a.ts': `const to = "${realLookingAddress}";` });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x'], { cwd: dir });
+
+    const { status, output } = check('--tracked', dir);
+
+    expect(status).not.toBe(0);
+    expect(output).toContain(`src/a.ts: email address ${realLookingAddress}`);
+  });
+
+  it('ignores files git does not track', () => {
+    const dir = repoWithStaged({ 'src/a.ts': 'const ok = true;' });
+    write(dir, { 'notes.txt': `ask ${realLookingAddress}`, '.env': 'INVITATION_CONTENT=nowhere.yaml\n' });
+
+    const { status, output } = check('--tracked', dir, { INVITATION_CONTENT: exampleContent });
 
     expect(status, output).toBe(0);
   });
