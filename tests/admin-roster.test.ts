@@ -27,9 +27,9 @@ async function newInvitationForm(): Promise<Record<string, string>> {
   };
 }
 
-/** Creates an invitation with two guests through the forms and returns its id. */
-async function createInvitation() {
-  const added = await app.post('/admin/invitations/new', await newInvitationForm());
+/** Creates an invitation with two guests, an adult and a child, through the forms and returns its id. */
+async function createInvitation(addresseeJa = '試験 太郎 様／花子 様') {
+  const added = await app.post('/admin/invitations/new', { ...(await newInvitationForm()), addressee_ja: addresseeJa });
   const form = formFields(await added.text());
   const response = await app.post('/admin/invitations/new', {
     ...form,
@@ -324,5 +324,55 @@ describe('confirm pages', () => {
     const id = await createInvitation();
 
     expect((await app.request(`/admin/invitations/${id}/delete`)).status).toBe(404);
+  });
+});
+
+describe('the invitation list', () => {
+  it('shows each active invitation with its guests and status, and the archived ones apart', async () => {
+    const unopened = await createInvitation('未開封 様');
+    const opened = await createInvitation('開封済み 様');
+    const partial = await createInvitation('一部回答 様');
+    const archived = await createInvitation('取り消し 様');
+    const db = app.t.env.DB as D1Database;
+    await db
+      .prepare('UPDATE invitations SET opened_at = ? WHERE id = ?')
+      .bind(Date.UTC(2026, 11, 16, 3), opened)
+      .run();
+    const [guest] = await app.query<{ id: string }>(`SELECT id FROM guests WHERE invitation_id = '${partial}'`);
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO change_sets (id, invitation_id, kind, actor, created_at) VALUES ('cs', ?, 'answers', 'guest', 0)",
+        )
+        .bind(partial),
+      db
+        .prepare(
+          "INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) VALUES ('cs', ?, ?, 'attendance', '\"no\"')",
+        )
+        .bind(partial, guest?.id),
+    ]);
+    const path = `/admin/invitations/${archived}/archive`;
+    await app.post(path, (await app.open(path)).form);
+
+    const { html } = await app.open('/admin');
+    const cells = (caption: string) =>
+      [
+        ...(new RegExp(`<caption>${caption}</caption>[\\s\\S]*?</table>`).exec(html)?.[0] ?? '').matchAll(
+          /<tr><td>(.*?)<\/tr>/g,
+        ),
+      ].map(([, row]) =>
+        (row ?? '')
+          .replace(/<[^>]+>/g, '|')
+          .split('|')
+          .filter(Boolean),
+      );
+
+    expect(cells('招待一覧')).toEqual([
+      ['未開封 様', '2', '未開封', '—'],
+      ['開封済み 様', '2', '開封済み・未回答', '2026/12/16 12:00:00'],
+      ['一部回答 様', '2', '未記入あり', '—'],
+    ]);
+    expect(cells('取り消した招待').map((row) => row[0])).toEqual(['取り消し 様']);
+    expect(html).toContain(`href="/admin/invitations/${unopened}"`);
   });
 });
