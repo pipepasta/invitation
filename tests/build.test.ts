@@ -124,7 +124,8 @@ describe('build', { timeout: 120_000 }, () => {
     });
     const preview = spawn(process.execPath, [viteBin, 'preview', '--port', String(port), '--strictPort'], {
       cwd: root,
-      env: { ...process.env, RSVP_TARGET: 'stg' },
+      // The Worker refuses every request until env.ts validates.
+      env: { ...process.env, RSVP_TARGET: 'stg', NOTIFY_TO: 'admin@example.com' },
     });
     const get = (path: string) => fetch(`http://localhost:${port}${path}`);
     try {

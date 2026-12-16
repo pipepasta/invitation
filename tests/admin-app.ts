@@ -1,11 +1,19 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { vi } from 'vitest';
 import { createTestEnv, type TestEnv } from 'void/testing';
+// The Worker entry Void generates imports env.ts, which registers the schema that parses NOTIFY_TO.
+import '../env';
 
 export const ORIGIN = 'https://invite.example.com';
 export const ADMIN_EMAIL = 'admin@example.com';
+export const NOTIFY_TO = ['groom@example.com', 'bride@example.com'];
 const access = { ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.test', ACCESS_AUD: 'test-audience' };
-const executionContext = { waitUntil() {}, passThroughOnException() {}, props: {} };
+const notify = {
+  NOTIFY_TO: NOTIFY_TO.join(', '),
+  NOTIFY_SUBJECT_PREFIX: '[STG] ',
+  // What Void sets from email.from in void.config.ts on a configured deploy.
+  __VOID_EMAIL_FROM: 'RSVP STG <notify@invite-stg.pipepasta.com>',
+};
 
 /**
  * The whole app, as Void builds it from routes/, over local D1, with Cloudflare Access in front:
@@ -25,7 +33,17 @@ export async function startAdminApp() {
     .setAudience(access.ACCESS_AUD)
     .setExpirationTime('1h')
     .sign(privateKey);
-  const t: TestEnv = await createTestEnv({ vars: access });
+  const t: TestEnv = await createTestEnv({ vars: { ...access, ...notify } });
+  const pending: Promise<unknown>[] = [];
+  const executionContext = {
+    waitUntil: (work: Promise<unknown>) => void pending.push(work),
+    passThroughOnException() {},
+    props: {},
+  };
+  /** Waits for the work responses handed to waitUntil, as the Worker runtime would after responding. */
+  const settle = async () => {
+    await Promise.all(pending.splice(0));
+  };
   const { default: app } = await import('virtual:void-routes');
 
   async function request(path: string, init: RequestInit = {}, { signedIn = true } = {}) {
@@ -55,7 +73,7 @@ export async function startAdminApp() {
     return (await db.prepare(sql).all<T>()).results;
   }
 
-  return { t, request, post, open, query };
+  return { t, request, post, open, query, settle };
 }
 
 const decode = (s: string) =>

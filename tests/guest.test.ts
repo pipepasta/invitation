@@ -1,13 +1,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEmailTestHarness, type EmailTestHarness } from 'void/email/testing';
 import { newId, newToken } from '../src/admin/ids';
-import { formFields, startAdminApp } from './admin-app';
+import { formFields, NOTIFY_TO, startAdminApp } from './admin-app';
 
 let app: Awaited<ReturnType<typeof startAdminApp>>;
 beforeAll(async () => {
   app = await startAdminApp();
 });
 beforeEach(() => app.t.reset());
-afterEach(() => vi.useRealTimers());
+afterEach(async () => {
+  vi.useRealTimers();
+  await app.settle();
+});
 afterAll(() => app.t.dispose());
 
 type GuestSpec = { name: string; kind: 'adult' | 'child' };
@@ -390,5 +394,124 @@ describe('after the deadline', () => {
       { actor: 'admin' },
       { actor: 'guest' },
     ]);
+  });
+});
+
+describe('notifying the admins', () => {
+  let inbox: EmailTestHarness;
+  beforeEach(() => {
+    inbox = createEmailTestHarness();
+  });
+  afterEach(() => inbox.dispose());
+
+  const notifyRecords = () =>
+    app.query<{ notified_at: number | null; notify_error: string | null }>(
+      'SELECT notified_at, notify_error FROM change_sets ORDER BY created_at',
+    );
+  const FAILED = '通知の失敗あり';
+  const adminList = async () => (await app.request('/admin')).text();
+  const sendAndSettle = async (token: string, fields: Record<string, string>) => {
+    const response = await send(token, fields);
+    await app.settle();
+    return response;
+  };
+
+  it("mails a guest's first reply to every admin, without the address, allergy or message", async () => {
+    const { id, token, guestIds } = await invitation([
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 花子', kind: 'adult' },
+    ]);
+    const [taro, hanako] = guestIds;
+
+    const response = await sendAndSettle(token, {
+      ...(await card(token)),
+      [`g.${taro}.attendance`]: 'yes',
+      [`g.${taro}.allergy`]: 'えびアレルギー',
+      [`g.${hanako}.attendance`]: 'no',
+      ...address,
+      message: 'ひみつのメッセージ',
+    });
+
+    expect(response.status).toBe(303);
+    expect(inbox.messages).toHaveLength(1);
+    const [mail] = inbox.messages;
+    expect(mail?.to.map((a) => a.email)).toEqual(NOTIFY_TO);
+    expect(mail?.from.email).toBe('notify@invite-stg.pipepasta.com');
+    expect(mail?.subject).toBe('[STG] 【返信】試験 太郎 様（出席1・欠席1）');
+    expect(mail?.text).toContain(`https://invite.example.com/admin/invitations/${id}`);
+    for (const secret of ['えびアレルギー', 'ひみつのメッセージ', '1000001', '100-0001', '千代田']) {
+      expect(mail?.text).not.toContain(secret);
+      expect(mail?.subject).not.toContain(secret);
+    }
+    const [record] = await notifyRecords();
+    expect(record?.notified_at).toEqual(expect.any(Number));
+    expect(record?.notify_error).toBeNull();
+    expect(await adminList()).not.toContain(FAILED);
+    expect(await (await app.request(`/admin/invitations/${id}`)).text()).toContain('<td>送信済み（');
+  });
+
+  it('marks a later reply that changes answers as a change, with the counts after it', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    await sendAndSettle(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
+
+    await sendAndSettle(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'yes', ...address });
+
+    expect(inbox.messages.map((m) => m.subject)).toEqual([
+      '[STG] 【返信】試験 太郎 様（出席0・欠席1）',
+      '[STG] 【変更】試験 太郎 様（出席1・欠席0）',
+    ]);
+  });
+
+  it('mails nothing for a card sent twice, a stale card, an unchanged card, an open or an admin save', async () => {
+    const { id, token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const stale = await card(token);
+    const filled = { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' };
+    await Promise.all([send(token, filled), send(token, filled)]);
+    await send(token, { ...stale, [`g.${guestIds[0]}.attendance`]: 'yes', ...address });
+    await send(token, await card(token));
+    await guest(`/i/${token}/opened`, { method: 'POST' });
+    const { form } = await app.open(`/admin/invitations/${id}`);
+    const saved = await app.post(`/admin/invitations/${id}`, { ...form, addressee_ja: '試験 次郎 様', intent: 'save' });
+    await app.settle();
+
+    expect(saved.status).toBe(303);
+    expect(inbox.messages).toHaveLength(1);
+  });
+
+  it('records a failed send and marks the invitation in the list and on its page', async () => {
+    inbox.dispose();
+    const { id, token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+
+    const response = await sendAndSettle(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
+
+    expect(response.status).toBe(303);
+    const [record] = await notifyRecords();
+    expect(record?.notified_at).toBeNull();
+    expect(record?.notify_error).toMatch(/^BINDING_MISSING: /);
+    expect(await adminList()).toContain(FAILED);
+    expect(await (await app.request(`/admin/invitations/${id}`)).text()).toContain('失敗：BINDING_MISSING');
+  });
+
+  it('marks a reply whose send recorded nothing for more than 10 minutes', async () => {
+    const { id } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const db = app.t.env.DB as D1Database;
+    const guestReply = (minutesAgo: number) =>
+      db
+        .prepare(
+          `INSERT INTO change_sets (id, invitation_id, kind, actor, created_at) VALUES (?, ?, 'answers', 'guest', ?)`,
+        )
+        .bind(newId(), id, Date.now() - minutesAgo * 60_000)
+        .run();
+
+    await guestReply(5);
+    const recent = await adminList();
+    await guestReply(11);
+    const late = await adminList();
+
+    expect(recent).not.toContain(FAILED);
+    expect(late).toContain(FAILED);
+    const page = await (await app.request(`/admin/invitations/${id}`)).text();
+    expect(page).toContain('記録なし（送信中）');
+    expect(page).toContain('記録なし（送信が途中で止まりました）');
   });
 });

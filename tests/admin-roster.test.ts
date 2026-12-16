@@ -365,7 +365,7 @@ describe('the invitation list', () => {
     await db.batch([
       db
         .prepare(
-          "INSERT INTO change_sets (id, invitation_id, kind, actor, created_at) VALUES ('cs', ?, 'answers', 'guest', 0)",
+          "INSERT INTO change_sets (id, invitation_id, kind, actor, created_at, notified_at) VALUES ('cs', ?, 'answers', 'guest', 0, 0)",
         )
         .bind(partial),
       db

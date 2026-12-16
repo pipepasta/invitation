@@ -21,6 +21,8 @@ const NEVER_COMMIT = [/^\.env(\..*)?$/, /(^|\/)\.remember\//];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 // Domains reserved for documentation and tests (RFC 2606, RFC 6761).
 const RESERVED_DOMAIN = /(^|\.)(example\.(com|net|org)|example|test|invalid|localhost)$/i;
+// The app's own notification senders: public by design, in void.config.ts and in each target's lock.
+const OWN_SENDERS = new Set(['notify@invite.pipepasta.com', 'notify@invite-stg.pipepasta.com']);
 
 const mode = { '--staged': 'staged', '--tracked': 'tracked' }[process.argv[2]] ?? 'client';
 const inRepo = mode !== 'client';
@@ -99,7 +101,7 @@ const hits = files.flatMap(([path, text]) => [
   ...(inRepo
     ? [...text.matchAll(EMAIL)]
         .map(([address]) => address)
-        .filter((address) => !RESERVED_DOMAIN.test(address.split('@')[1]))
+        .filter((address) => !RESERVED_DOMAIN.test(address.split('@')[1]) && !OWN_SENDERS.has(address.toLowerCase()))
         .map((address) => `${path}: email address ${address}`)
     : []),
 ]);
