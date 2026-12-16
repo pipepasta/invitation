@@ -36,3 +36,32 @@ export function answersFromRows(guests: readonly Guest[], rows: readonly AnswerR
   }
   return answers;
 }
+
+/** Submitted values per key: null clears the answer, an absent key leaves it as it is. */
+export type Submission = {
+  invitation: Map<FieldKey, Value | null>;
+  guests: Map<GuestId, Map<FieldKey, Value | null>>;
+};
+
+export type AnswerChange = { guestId: GuestId | null; fieldKey: FieldKey; value: Value | null };
+
+export function changedAnswers(current: Answers, submitted: Submission): AnswerChange[] {
+  const changes: AnswerChange[] = [];
+  const compare = (
+    guestId: GuestId | null,
+    before: ReadonlyMap<FieldKey, Value> | undefined,
+    after: ReadonlyMap<FieldKey, Value | null>,
+  ) => {
+    for (const [fieldKey, value] of after) {
+      if (!sameValue(before?.get(fieldKey) ?? null, value)) changes.push({ guestId, fieldKey, value });
+    }
+  };
+  compare(null, current.invitation, submitted.invitation);
+  for (const [guestId, values] of submitted.guests) compare(guestId, current.guests.get(guestId), values);
+  return changes;
+}
+
+function sameValue(a: Value | null, b: Value | null): boolean {
+  if (a === null || b === null || typeof a === 'string' || typeof b === 'string') return a === b;
+  return a.postalCode === b.postalCode && a.address === b.address;
+}

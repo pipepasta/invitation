@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { answersFromRows, type AnswerRow, type Guest, type GuestId } from './answers';
+import {
+  answersFromRows,
+  changedAnswers,
+  type AnswerRow,
+  type Answers,
+  type Guest,
+  type GuestId,
+  type Submission,
+} from './answers';
+import type { FieldKey, Value } from './fields';
 
 const adult: Guest = { id: 'guest-adult' as GuestId, kind: 'adult' };
 const child: Guest = { id: 'guest-child' as GuestId, kind: 'child' };
@@ -71,5 +80,58 @@ describe('answersFromRows', () => {
 
     expect(answers.guests.size).toBe(0);
     expect(answers.invitation.size).toBe(0);
+  });
+});
+
+describe('changedAnswers', () => {
+  const home = { postalCode: '1000001', address: '東京都千代田区千代田1-1' };
+  const current: Answers = {
+    invitation: new Map<FieldKey, Value>([['address', home]]),
+    guests: new Map([[adult.id, new Map<FieldKey, Value>([['attendance', 'yes'], ['allergy', 'えび']])]]),
+  };
+  const submission = (
+    guestValues: [FieldKey, Value | null][],
+    invitationValues: [FieldKey, Value | null][] = [],
+  ): Submission => ({
+    invitation: new Map(invitationValues),
+    guests: new Map([[adult.id, new Map(guestValues)]]),
+  });
+
+  it('returns nothing when every submitted value is unchanged', () => {
+    expect(
+      changedAnswers(current, submission([['attendance', 'yes'], ['allergy', 'えび']], [['address', { ...home }]])),
+    ).toEqual([]);
+  });
+
+  it('returns only the keys whose value changed', () => {
+    expect(changedAnswers(current, submission([['attendance', 'yes'], ['allergy', 'かに']]))).toEqual([
+      { guestId: adult.id, fieldKey: 'allergy', value: 'かに' },
+    ]);
+  });
+
+  it('returns a clear as a null value', () => {
+    expect(changedAnswers(current, submission([['allergy', null]]))).toEqual([
+      { guestId: adult.id, fieldKey: 'allergy', value: null },
+    ]);
+  });
+
+  it('returns new answers and ignores clears of values that were never there', () => {
+    expect(changedAnswers(current, submission([], [['message', 'おめでとう'], ['address', home]]))).toEqual([
+      { guestId: null, fieldKey: 'message', value: 'おめでとう' },
+    ]);
+    expect(changedAnswers(current, submission([], [['message', null]]))).toEqual([]);
+  });
+
+  it('compares addresses by content', () => {
+    const moved = { ...home, postalCode: '1000002' };
+    expect(changedAnswers(current, submission([], [['address', moved]]))).toEqual([
+      { guestId: null, fieldKey: 'address', value: moved },
+    ]);
+  });
+
+  it('keeps answers the submission leaves out, such as the allergy of a guest who now declines', () => {
+    expect(changedAnswers(current, submission([['attendance', 'no']]))).toEqual([
+      { guestId: adult.id, fieldKey: 'attendance', value: 'no' },
+    ]);
   });
 });
