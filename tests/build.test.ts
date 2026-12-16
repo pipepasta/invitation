@@ -1,27 +1,34 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const viteBin = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const exampleEnv = { INVITATION_CONTENT: 'content.example.yaml', RSVP_DEADLINE: '2098-12-01' };
 const workerBundle = join(root, '.cloudflare/output/v1/workers/default/bundle');
 
-function viteBuild(env: Record<string, string>, ...args: string[]) {
+function run(command: string, args: string[], env: Record<string, string>) {
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => !['NODE_ENV', 'INVITATION_CONTENT', 'RSVP_DEADLINE'].includes(key) && !key.startsWith('VITEST'),
     ),
   );
-  const result = spawnSync(process.execPath, [viteBin, 'build', ...args], {
+  const result = spawnSync(command, args, {
     cwd: root,
     env: { ...inherited, RSVP_TARGET: 'stg', ...env },
     encoding: 'utf8',
   });
   return { status: result.status, output: result.stdout + result.stderr };
 }
+
+const viteBuild = (env: Record<string, string>, ...args: string[]) =>
+  run(process.execPath, [viteBin, 'build', ...args], env);
+const checkClientPii = (dir: string) =>
+  run(process.execPath, ['scripts/check-client-pii.mjs', dir], { INVITATION_CONTENT: exampleEnv.INVITATION_CONTENT });
 
 describe('build', { timeout: 120_000 }, () => {
   it.each([
@@ -51,4 +58,36 @@ describe('build', { timeout: 120_000 }, () => {
     expect(code).toContain('Cf-Access-Jwt-Assertion');
     expect(code).not.toContain('local-dev');
   });
+
+  it('runs the client PII check after `npm run build` and passes on the real build', () => {
+    const npm = join(dirname(process.execPath), 'npm');
+    const { status, output } = run(npm, ['run', 'build'], exampleEnv);
+
+    expect(status, output).toBe(0);
+    expect(output).toContain('check-client-pii: no names from content.example.yaml');
+  });
+
+  const { couple } = parse(readFileSync(join(root, exampleEnv.INVITATION_CONTENT), 'utf8'));
+  const escaped = (s: string) =>
+    s
+      .split('')
+      .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
+      .join('');
+
+  it.each([
+    ["the groom's Japanese name", couple.groom.ja],
+    ["the bride's given name alone, in another case", couple.bride.en.split(' ')[0].toUpperCase()],
+    ['a unicode-escaped Japanese name', escaped(couple.bride.ja)],
+  ])('catches %s planted in the client assets', (_, planted) => {
+    const dir = mkdtempSync(join(tmpdir(), 'client-assets-'));
+    writeFileSync(join(dir, 'clean.js'), 'const greeting = "ようこそ";');
+    writeFileSync(join(dir, 'planted.js'), `const greeting = "${planted}";`);
+
+    const { status, output } = checkClientPii(dir);
+
+    expect(status, output).not.toBe(0);
+    expect(output).toContain('planted.js');
+    expect(output).not.toContain('clean.js');
+  });
 });
+

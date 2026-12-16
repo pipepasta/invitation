@@ -12,4 +12,6 @@ if [[ -f "$lock" ]]; then cp "$lock" void.lock.json; else rm -f void.lock.json; 
 trap 'if [[ -f void.lock.json ]]; then mv void.lock.json "$lock"; fi' EXIT
 
 export RSVP_TARGET="$target"
+# void deploy runs its own build; build once through npm first so the client PII check runs on the same inputs.
+if [[ "${1:-}" == deploy ]]; then mise exec -- npm run build; fi
 mise exec -- npx void "$@"
