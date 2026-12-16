@@ -234,3 +234,95 @@ describe('editing an invitation', () => {
     expect(await changeSetCount()).toBe(1);
   });
 });
+
+describe('confirm pages', () => {
+  /** Opens a confirm page and presses its one button. */
+  async function confirm(path: string) {
+    const { form } = await app.open(path);
+    return app.post(path, form);
+  }
+  const invitationRow = async () =>
+    (await app.query<{ token: string; archived_at: number | null }>('SELECT token, archived_at FROM invitations'))[0];
+
+  it('archives and then restores an invitation, with an event for each', async () => {
+    const id = await createInvitation();
+
+    const archived = await confirm(`/admin/invitations/${id}/archive`);
+    expect(archived.headers.get('location')).toBe(`/admin/invitations/${id}?done=archived`);
+    expect((await invitationRow())?.archived_at).not.toBeNull();
+    const { html } = await app.open(`/admin/invitations/${id}?done=archived`);
+    expect(html).toContain('招待を取り消しました：試験 太郎 様／花子 様');
+
+    const restored = await confirm(`/admin/invitations/${id}/restore`);
+    expect(restored.headers.get('location')).toBe(`/admin/invitations/${id}?done=restored`);
+    expect((await invitationRow())?.archived_at).toBeNull();
+    const [archive, restore, ...rest] = (await events()).slice(3);
+    expect(rest).toEqual([]);
+    expect(JSON.parse(archive?.after ?? '{}').archivedAt).not.toBeNull();
+    expect(JSON.parse(restore?.after ?? '{}').archivedAt).toBeNull();
+  });
+
+  it('archives and restores a guest', async () => {
+    const id = await createInvitation();
+    const [, hanako] = await app.query<{ id: string }>('SELECT id FROM guests ORDER BY position');
+
+    await confirm(`/admin/invitations/${id}/guests/${hanako?.id}/archive`);
+    const { html } = await app.open(`/admin/invitations/${id}`);
+    expect(html).toContain('試験 花子を元に戻す');
+    await confirm(`/admin/invitations/${id}/guests/${hanako?.id}/restore`);
+
+    expect(await app.query('SELECT name_ja, archived_at FROM guests ORDER BY position')).toEqual([
+      { name_ja: '試験 太郎', archived_at: null },
+      { name_ja: '試験 花子', archived_at: null },
+    ]);
+    expect((await events()).slice(3).map((e) => e.entity)).toEqual(['guest', 'guest']);
+  });
+
+  it('gives the invitation a new URL and records it', async () => {
+    const id = await createInvitation();
+    const before = (await invitationRow())?.token;
+
+    await confirm(`/admin/invitations/${id}/regenerate`);
+
+    const after = (await invitationRow())?.token;
+    expect(after).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(after).not.toBe(before);
+    const { html } = await app.open(`/admin/invitations/${id}`);
+    expect(html).toContain(`value="https://invite.example.com/i/${after}"`);
+    expect(html).toContain('URLを作り直し');
+  });
+
+  it('makes one new URL when the same confirm form is sent twice at the same time', async () => {
+    const id = await createInvitation();
+    const path = `/admin/invitations/${id}/regenerate`;
+    const { form } = await app.open(path);
+
+    const responses = await Promise.all([app.post(path, form), app.post(path, form)]);
+
+    expect(responses.map((r) => r.headers.get('location'))).toEqual([
+      `/admin/invitations/${id}?done=regenerated`,
+      `/admin/invitations/${id}?done=regenerated`,
+    ]);
+    expect(await changeSetCount()).toBe(2);
+  });
+
+  it('refuses a confirm form drawn before someone else saved', async () => {
+    const id = await createInvitation();
+    const path = `/admin/invitations/${id}/archive`;
+    const { form } = await app.open(path);
+    const { form: edit } = await app.open(`/admin/invitations/${id}`);
+    await app.post(`/admin/invitations/${id}`, { ...edit, memo: '先に保存', intent: 'save' });
+
+    const response = await app.post(path, form);
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain('ほかの場所で更新されました');
+    expect((await invitationRow())?.archived_at).toBeNull();
+  });
+
+  it('has no page for an unknown operation', async () => {
+    const id = await createInvitation();
+
+    expect((await app.request(`/admin/invitations/${id}/delete`)).status).toBe(404);
+  });
+});
