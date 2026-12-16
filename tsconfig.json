@@ -10,6 +10,7 @@
     "jsxImportSource": "void/jsx",
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["vite/client", "void/env"]
   },
   "include": ["src", "routes", "db", "tests", "scripts", "*.ts"]
