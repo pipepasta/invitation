@@ -3,12 +3,13 @@ import { type db as appDb, type BatchItem, type SQL, sql } from 'void/db';
 
 type Db = typeof appDb;
 
-export type ChangeSetRow = {
+/** Who saved: the guest through their reply card, or an admin signed in with Access. */
+export type Actor = { actor: 'guest'; actorEmail: null } | { actor: 'admin'; actorEmail: string };
+
+export type ChangeSetRow = Actor & {
   id: string;
   invitationId: string;
   kind: 'answers' | 'roster';
-  actor: 'guest' | 'admin';
-  actorEmail: string | null;
   now: Date;
 };
 

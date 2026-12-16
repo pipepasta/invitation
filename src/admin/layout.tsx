@@ -20,6 +20,9 @@ export function Layout({ title, email, children }: { title: string; email: strin
                 <li>
                   <a href="/admin">招待一覧</a>
                 </li>
+                <li>
+                  <a href="/admin/guests">ゲスト一覧</a>
+                </li>
               </ul>
               <ul>
                 <li>

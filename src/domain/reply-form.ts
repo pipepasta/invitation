@@ -10,6 +10,13 @@ export type FieldError = { guestId: GuestId | null; fieldKey: FieldKey; message:
 
 export type ParsedReply = { ok: true; submission: Submission } | { ok: false; errors: FieldError[] };
 
+/** The posted fields that are text; a reply form has no others. */
+export function replyFieldsOf(body: Record<string, unknown>): ReplyFields {
+  return Object.fromEntries(
+    Object.entries(body).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
+}
+
 /** The input name of a field in the reply form: `g.<guest id>.<key>` for a guest's, the key for the invitation's. */
 export function inputName(guestId: GuestId | null, key: FieldKey): string {
   return guestId === null ? key : `g.${guestId}.${key}`;
@@ -89,14 +96,19 @@ function readField(field: Field, name: string, required: boolean, read: Read): O
 /**
  * Parses a posted reply card for the invitation's active guests. Each guest's attendance in this
  * same form decides which of their fields apply; fields that do not apply are left out, so their
- * stored answers stay as they are. Required fields without a value come back as errors.
+ * stored answers stay as they are. Required fields without a value come back as errors, unless
+ * `allowMissing` is set, as for the admin's proxy answers, which save what is known.
  */
-export function parseReply(fields: ReplyFields, guests: readonly Guest[]): ParsedReply {
+export function parseReply(
+  fields: ReplyFields,
+  guests: readonly Guest[],
+  { allowMissing = false }: { allowMissing?: boolean } = {},
+): ParsedReply {
   const read: Read = (name) => (fields[name] ?? '').replace(/\r\n?/g, '\n').trim();
   const submission: Submission = { invitation: new Map(), guests: new Map() };
   const errors: FieldError[] = [];
   const take = (guestId: GuestId | null, field: Field, required: boolean, into: Map<FieldKey, Value | null>) => {
-    const outcome = readField(field, inputName(guestId, field.key), required, read);
+    const outcome = readField(field, inputName(guestId, field.key), required && !allowMissing, read);
     if ('error' in outcome) errors.push({ guestId, fieldKey: field.key, message: outcome.error });
     else into.set(field.key, outcome.value);
   };

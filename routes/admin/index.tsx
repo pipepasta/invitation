@@ -1,43 +1,69 @@
 import { deadline } from 'virtual:invitation-content';
 import { defineHandler } from 'void';
 import { db } from 'void/db';
+import { describeMissing, statusLabels } from '../../src/admin/answer-view';
 import { formatJst, Layout, ScrollTable } from '../../src/admin/layout';
-import { loadOverview } from '../../src/admin/roster-store';
-import { answersFromRows, type GuestId } from '../../src/domain/answers';
-import { missingRequired } from '../../src/domain/required';
-import { type InvitationStatus, invitationStatus } from '../../src/domain/status';
-import { notifyFailed, notifyState } from '../../src/notify/state';
+import { type InvitationSummary, loadSummaries } from '../../src/admin/overview';
+import { countAttendance, type Tally } from '../../src/domain/attendance';
+import type { InvitationStatus } from '../../src/domain/status';
 
-const statusLabels: Record<InvitationStatus, string> = {
-  unopened: '未開封',
-  openedNoReply: '開封済み・未回答',
-  partial: '未記入あり',
-  complete: '回答済み',
-};
+/** The status a ?status= names, or null for every invitation. */
+function statusFilter(query: string | undefined): InvitationStatus | null {
+  return query !== undefined && Object.hasOwn(statusLabels, query) ? (query as InvitationStatus) : null;
+}
+
+const filters: { status: InvitationStatus | null; label: string }[] = [
+  { status: null, label: '全部' },
+  ...(Object.entries(statusLabels) as [InvitationStatus, string][]).map(([status, label]) => ({ status, label })),
+];
+
+function AttendanceTable({ active }: { active: InvitationSummary[] }) {
+  const { adult, child } = countAttendance(active);
+  const total: Tally = {
+    attending: adult.attending + child.attending,
+    declining: adult.declining + child.declining,
+    unanswered: adult.unanswered + child.unanswered,
+  };
+  const row = (label: string, t: Tally) => (
+    <tr>
+      <th scope="row">{label}</th>
+      <td>{t.attending}</td>
+      <td>{t.declining}</td>
+      <td>{t.unanswered}</td>
+      <td>{t.attending + t.declining + t.unanswered}</td>
+    </tr>
+  );
+  return (
+    <ScrollTable>
+      <table>
+        <caption>出欠の集計</caption>
+        <thead>
+          <tr>
+            <th scope="col">区分</th>
+            <th scope="col">出席</th>
+            <th scope="col">欠席</th>
+            <th scope="col">未回答</th>
+            <th scope="col">計</th>
+          </tr>
+        </thead>
+        <tbody>
+          {row('大人', adult)}
+          {row('子ども', child)}
+          {row('合計', total)}
+        </tbody>
+      </table>
+    </ScrollTable>
+  );
+}
 
 export const GET = defineHandler(async (c) => {
-  const overview = await loadOverview(db);
-  const now = new Date();
-  const rows = overview.invitations.map((invitation) => {
-    const guests = overview.guests
-      .filter((g) => g.invitationId === invitation.id)
-      .map((g) => ({ id: g.id as GuestId, kind: g.kind }));
-    const answers = answersFromRows(
-      guests,
-      overview.answers.filter((a) => a.invitationId === invitation.id),
-    );
-    const status = invitationStatus({
-      openedAt: invitation.openedAt,
-      answers,
-      missing: missingRequired(guests, answers),
-    });
-    const failed = overview.replies.some((r) => r.invitationId === invitation.id && notifyFailed(notifyState(r, now)));
-    return { invitation, guestCount: guests.length, status, failed };
-  });
-  const active = rows.filter((r) => r.invitation.archivedAt === null);
-  const archived = rows.filter((r) => r.invitation.archivedAt !== null);
-  const link = (r: (typeof rows)[number]) => (
-    <a href={`/admin/invitations/${r.invitation.id}`}>{r.invitation.addresseeJa}</a>
+  const summaries = await loadSummaries(db, new Date());
+  const active = summaries.filter((s) => s.invitation.archivedAt === null);
+  const archived = summaries.filter((s) => s.invitation.archivedAt !== null);
+  const filter = statusFilter(c.req.query('status'));
+  const shown = filter === null ? active : active.filter((s) => s.status === filter);
+  const link = (s: InvitationSummary) => (
+    <a href={`/admin/invitations/${s.invitation.id}`}>{s.invitation.addresseeJa}</a>
   );
 
   return c.html(
@@ -49,6 +75,23 @@ export const GET = defineHandler(async (c) => {
       <p>
         <a href="/admin/invitations/new">新しい招待を作る</a>
       </p>
+      <AttendanceTable active={active} />
+      <p>取り消した招待とゲストは数えません。</p>
+
+      <nav aria-label="状態で絞り込む">
+        <ul>
+          {filters.map((f) => (
+            <li>
+              <a
+                href={f.status === null ? '/admin' : `/admin?status=${f.status}`}
+                aria-current={f.status === filter ? 'page' : undefined}
+              >
+                {f.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <ScrollTable>
         <table>
           <caption>招待一覧</caption>
@@ -58,23 +101,27 @@ export const GET = defineHandler(async (c) => {
               <th scope="col">人数</th>
               <th scope="col">状態</th>
               <th scope="col">開封日時</th>
+              <th scope="col">最後の回答日時</th>
               <th scope="col">通知</th>
+              <th scope="col">未記入の項目</th>
             </tr>
           </thead>
           <tbody>
-            {active.map((r) => (
+            {shown.map((s) => (
               <tr>
-                <td>{link(r)}</td>
-                <td>{r.guestCount}</td>
-                <td>{statusLabels[r.status]}</td>
-                <td>{r.invitation.openedAt ? formatJst(r.invitation.openedAt) : '—'}</td>
-                <td>{r.failed ? '通知の失敗あり' : ''}</td>
+                <td>{link(s)}</td>
+                <td>{s.guests.length}</td>
+                <td>{statusLabels[s.status]}</td>
+                <td>{s.invitation.openedAt ? formatJst(s.invitation.openedAt) : '—'}</td>
+                <td>{s.lastAnswerAt ? formatJst(s.lastAnswerAt) : '—'}</td>
+                <td>{s.notifyFailed ? '通知の失敗あり' : ''}</td>
+                <td>{s.status === 'partial' ? describeMissing(s.missing, s.guests).join('、') : ''}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </ScrollTable>
-      {active.length === 0 && <p>招待はまだありません。</p>}
+      {shown.length === 0 && <p>{filter === null ? '招待はまだありません。' : '該当する招待はありません。'}</p>}
 
       <h2>取り消した招待</h2>
       {archived.length === 0 ? (
@@ -91,11 +138,11 @@ export const GET = defineHandler(async (c) => {
               </tr>
             </thead>
             <tbody>
-              {archived.map((r) => (
+              {archived.map((s) => (
                 <tr>
-                  <td>{link(r)}</td>
-                  <td>{r.guestCount}</td>
-                  <td>{r.invitation.archivedAt ? formatJst(r.invitation.archivedAt) : ''}</td>
+                  <td>{link(s)}</td>
+                  <td>{s.guests.length}</td>
+                  <td>{s.invitation.archivedAt ? formatJst(s.invitation.archivedAt) : ''}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,6 +1,5 @@
 import { changeSets, guests, invitations, rosterEvents } from '@schema';
-import { and, type db as appDb, asc, type BatchItem, desc, eq, isNull, sql } from 'void/db';
-import type { AnswerRow } from '../domain/answers';
+import { and, type db as appDb, asc, type BatchItem, desc, eq, sql } from 'void/db';
 import { changedColumns, type Roster, type RosterChange } from '../domain/roster';
 import { guardedChangeSet } from '../store/change-set';
 
@@ -135,22 +134,4 @@ export function loadGuestReplies(db: Db, invitationId: string) {
     .from(changeSets)
     .where(and(guestReplies, eq(changeSets.invitationId, invitationId)))
     .orderBy(desc(changeSets.createdAt));
-}
-
-/**
- * Every invitation, every active guest, the latest answer per (invitation, guest, field), and the
- * notification record of every guest reply: four queries, however many invitations there are.
- */
-export async function loadOverview(db: Db) {
-  const [invitationRows, guestRows, answerRows, replyRows] = await db.batch([
-    db.select().from(invitations).orderBy(asc(invitations.createdAt), asc(invitations.id)),
-    db.select().from(guests).where(isNull(guests.archivedAt)).orderBy(asc(guests.position), asc(guests.id)),
-    db.all<AnswerRow & { invitationId: string }>(sql`
-      SELECT invitation_id AS invitationId, guest_id AS guestId, field_key AS fieldKey, value FROM (
-        SELECT *, ROW_NUMBER() OVER (PARTITION BY invitation_id, guest_id, field_key ORDER BY id DESC) AS n
-        FROM answer_events
-      ) WHERE n = 1`),
-    db.select(notifyColumns).from(changeSets).where(guestReplies),
-  ]);
-  return { invitations: invitationRows, guests: guestRows, answers: answerRows, replies: replyRows };
 }

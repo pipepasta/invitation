@@ -101,6 +101,38 @@ describe('the guest page', () => {
     expect(preview).not.toContain('data-remember');
   });
 
+  it('shows the answers in a preview without anything that could send a reply', async () => {
+    const { token, guestIds } = await invitation([
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 花子', kind: 'adult' },
+    ]);
+    const db = app.t.env.DB as D1Database;
+    // One guest answered: the guest would get the form back to fill in the rest, and the edit link.
+    await db.batch([
+      db.prepare(
+        `INSERT INTO change_sets (id, invitation_id, kind, actor, created_at) SELECT 'cs', id, 'answers', 'guest', 0 FROM invitations`,
+      ),
+      db
+        .prepare(
+          `INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) SELECT 'cs', id, ?, 'attendance', '"no"' FROM invitations`,
+        )
+        .bind(guestIds[0]),
+    ]);
+
+    const htmls = await Promise.all(
+      [`/i/${token}?preview=1`, `/i/${token}?preview=1&edit=1`].map(async (path) => (await guest(path)).text()),
+    );
+
+    for (const html of htmls) {
+      expect(html).not.toContain('<form');
+      expect(html).not.toContain('type="submit"');
+      expect([...html.matchAll(/<button[^>]*>/g)].every(([tag]) => tag.includes('type="button"'))).toBe(true);
+      expect(html).not.toContain('data-edit');
+      expect(html).toContain('<h4>試験 太郎 様</h4><dl><div><dt>ご出欠</dt><dd>ご欠席</dd></div></dl>');
+      expect(html).toContain('代理の回答は管理画面の招待のページから入れてください');
+    }
+  });
+
   it('draws one guest without a name heading', async () => {
     const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
 
@@ -178,24 +210,12 @@ async function card(token: string) {
 }
 const send = (token: string, fields: Record<string, string>) => app.post(`/i/${token}/rsvp`, fields);
 
-/** Answers some fields as the admin would on the guest's behalf. */
-async function adminAnswers(invitationId: string, rows: [string | null, string, unknown][]) {
-  const db = app.t.env.DB as D1Database;
-  const changeSetId = newId();
-  await db
-    .prepare(
-      `INSERT INTO change_sets (id, invitation_id, kind, actor, actor_email, created_at) VALUES (?, ?, 'answers', 'admin', 'admin@example.com', ?)`,
-    )
-    .bind(changeSetId, invitationId, Date.now())
-    .run();
-  for (const [guestId, key, value] of rows) {
-    await db
-      .prepare(
-        'INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) VALUES (?, ?, ?, ?, ?)',
-      )
-      .bind(changeSetId, invitationId, guestId, key, JSON.stringify(value))
-      .run();
-  }
+/** Answers some fields through the admin's proxy form, as the admin would on the guest's behalf. */
+async function adminAnswers(invitationId: string, fields: Record<string, string>) {
+  const action = `/admin/invitations/${invitationId}/answers`;
+  const { html } = await app.open(`/admin/invitations/${invitationId}`);
+  const response = await app.post(action, { ...formFields(html, action), ...fields });
+  if (response.status !== 303) throw new Error(`Proxy answers failed: ${response.status}`);
 }
 
 describe('sending the reply card', () => {
@@ -382,7 +402,7 @@ describe('after the deadline', () => {
       { name: '試験 花子', kind: 'adult' },
     ]);
     const [taro, hanako] = guestIds;
-    await adminAnswers(id, [[taro ?? null, 'attendance', 'yes']]);
+    await adminAnswers(id, { [`g.${taro}.attendance`]: 'yes' });
     vi.useFakeTimers({ toFake: ['Date'], now: afterDeadline });
     const html = await (await guest(`/i/${token}`)).text();
 

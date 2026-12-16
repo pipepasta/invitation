@@ -43,7 +43,7 @@ async function createInvitation(addresseeJa = '試験 太郎 様／花子 様') 
 }
 
 describe('access', () => {
-  it.each(['/admin', '/admin/invitations/new'])('refuses %s without an Access token', async (path) => {
+  it.each(['/admin', '/admin/invitations/new', '/admin/guests'])('refuses %s without an Access token', async (path) => {
     expect((await app.request(path, {}, { signedIn: false })).status).toBe(403);
   });
 
@@ -391,9 +391,9 @@ describe('the invitation list', () => {
       );
 
     expect(cells('招待一覧')).toEqual([
-      ['未開封 様', '2', '未開封', '—'],
-      ['開封済み 様', '2', '開封済み・未回答', '2026/12/16 12:00:00'],
-      ['一部回答 様', '2', '未記入あり', '—'],
+      ['未開封 様', '2', '未開封', '—', '—'],
+      ['開封済み 様', '2', '開封済み・未回答', '2026/12/16 12:00:00', '—'],
+      ['一部回答 様', '2', '未記入あり', '—', '1970/1/1 9:00:00', '試験 花子 様のご出欠'],
     ]);
     expect(cells('取り消した招待').map((row) => row[0])).toEqual(['取り消し 様']);
     expect(html).toContain(`href="/admin/invitations/${unopened}"`);

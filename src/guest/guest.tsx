@@ -5,7 +5,7 @@ import { newId } from '../admin/ids';
 import { readStamp, STALE_MESSAGE, type Stamp } from '../admin/submit';
 import { changedAnswers, type GuestId, type Submission } from '../domain/answers';
 import { acceptsGuestSubmission } from '../domain/deadline';
-import { parseReply, type ReplyFields, replyFieldsFrom } from '../domain/reply-form';
+import { parseReply, replyFieldsFrom, replyFieldsOf } from '../domain/reply-form';
 import { missingRequired } from '../domain/required';
 import { invitationStatus } from '../domain/status';
 import { notifyReply } from '../notify/send';
@@ -72,8 +72,9 @@ export async function showInvitation(c: CloudContext, assetTags: RenderAssetTags
   const loaded = await loadByToken(db, token);
   if (!loaded) return null;
   const now = new Date();
-  const state = currentCard(loaded, now, c.req.query('edit') !== undefined);
-  return renderPage(c, assetTags, loaded, state, { now, preview: c.req.query('preview') === '1' });
+  const preview = c.req.query('preview') === '1';
+  const state = preview ? { kind: 'preview' as const } : currentCard(loaded, now, c.req.query('edit') !== undefined);
+  return renderPage(c, assetTags, loaded, state, { now, preview });
 }
 
 /** How many of the guests attend and decline once the submission is saved; a guest's reply answers every one. */
@@ -83,13 +84,6 @@ function attendanceCounts(guests: readonly CardGuest[], submission: Submission) 
     attending: answers.filter((a) => a === 'yes').length,
     declining: answers.filter((a) => a === 'no').length,
   };
-}
-
-/** The posted fields that are text; the reply card has no others. */
-function textFields(body: Record<string, unknown>): ReplyFields {
-  return Object.fromEntries(
-    Object.entries(body).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-  );
 }
 
 /**
@@ -121,7 +115,7 @@ export async function receiveReply(c: CloudContext, assetTags: RenderAssetTags, 
   }
   if (drawnBefore) return stale(loaded);
 
-  const fields = textFields(body);
+  const fields = replyFieldsOf(body);
   const parsed = parseReply(fields, cardGuests(loaded));
   if (!parsed.ok) {
     const state: CardState = { kind: 'form', values: fields, errors: parsed.errors, missing: [] };
@@ -132,6 +126,7 @@ export async function receiveReply(c: CloudContext, assetTags: RenderAssetTags, 
   const outcome = await applyAnswerChange(db, {
     ...stamp,
     invitationId: loaded.invitation.id,
+    by: { actor: 'guest', actorEmail: null },
     changes: [first, ...rest],
     now,
   });
