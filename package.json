@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/check-pii.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "void prepare && tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write ."
   },
