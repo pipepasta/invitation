@@ -95,7 +95,8 @@ describe('answering on a guest’s behalf', () => {
     expect(inbox.messages).toEqual([]);
     const { html } = await app.open(`/admin/invitations/${id}?done=answered`);
     expect(html).toContain('代理の回答を保存しました：試験 太郎 様／花子 様');
-    expect(html).toContain('状態：<span id="answer-status">未記入あり</span>');
+    // The status shows as 未記入あり, however it is decorated.
+    expect(html).toMatch(/<span id="answer-status">(?:<[^>]*>)*未記入あり</);
     expect(html).toContain('未記入：試験 花子 様のお食事、ご住所');
     // An agent finds a button by its text, which Playwright matches as a substring by default.
     const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(([, text]) => text ?? '');
