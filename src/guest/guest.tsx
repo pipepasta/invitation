@@ -72,8 +72,9 @@ export async function showInvitation(c: CloudContext, assetTags: RenderAssetTags
   const loaded = await loadByToken(db, token);
   if (!loaded) return null;
   const now = new Date();
-  const state = currentCard(loaded, now, c.req.query('edit') !== undefined);
-  return renderPage(c, assetTags, loaded, state, { now, preview: c.req.query('preview') === '1' });
+  const preview = c.req.query('preview') === '1';
+  const state = preview ? { kind: 'preview' as const } : currentCard(loaded, now, c.req.query('edit') !== undefined);
+  return renderPage(c, assetTags, loaded, state, { now, preview });
 }
 
 /** How many of the guests attend and decline once the submission is saved; a guest's reply answers every one. */

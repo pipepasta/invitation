@@ -22,7 +22,8 @@ export type CardGuest = Guest & { nameJa: string };
 
 /**
  * What the reply card shows: the form to fill in, thanks for a reply with the form kept for a
- * change, or the answers once changes have closed.
+ * change, the answers once changes have closed, or the answers alone in an admin's preview, which
+ * must not send a reply as the guest's own.
  */
 export type CardState =
   | {
@@ -34,7 +35,8 @@ export type CardState =
       alert?: string;
     }
   | { kind: 'thanks'; values: ReplyFields }
-  | { kind: 'closed' };
+  | { kind: 'closed' }
+  | { kind: 'preview' };
 
 type CardProps = {
   token: string;
@@ -75,6 +77,15 @@ export function ReplyCard(props: CardProps) {
           <Heading replyBy="お返事ありがとうございました" />
           <Summary guests={props.guests} answers={props.answers} />
           <p class="fine">変更はお二人へ直接ご連絡ください</p>
+        </>
+      )}
+      {state.kind === 'preview' && (
+        <>
+          <Heading replyBy={props.replyBy} />
+          <Summary guests={props.guests} answers={props.answers} />
+          <p class="fine">
+            管理画面からのプレビューのため、ここからは返信できません。代理の回答は管理画面の招待のページから入れてください
+          </p>
         </>
       )}
     </div>
