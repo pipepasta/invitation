@@ -11,6 +11,11 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const viteBin = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const exampleEnv = { INVITATION_CONTENT: 'content.example.yaml', RSVP_DEADLINE: '2098-12-01' };
 const workerBundle = join(root, '.cloudflare/output/v1/workers/default/bundle');
+const clientAssets = join(root, '.cloudflare/output/v1/workers/default/assets');
+const filesIn = (dir: string) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => join(f.parentPath, f.name));
 
 function run(command: string, args: string[], env: Record<string, string>) {
   const inherited = Object.fromEntries(
@@ -58,10 +63,40 @@ describe('build', { timeout: 120_000 }, () => {
     const { status, output } = viteBuild(exampleEnv);
 
     expect(status, output).toBe(0);
-    const files = readdirSync(workerBundle, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
-    const code = files.map((f) => readFileSync(join(f.parentPath, f.name), 'utf8')).join('\n');
+    const code = filesIn(workerBundle)
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
     expect(code).toContain('Cf-Access-Jwt-Assertion');
     expect(code).not.toContain('local-dev');
+  });
+
+  it('puts the seal from the content file in the client assets under a hashed name', () => {
+    expect(viteBuild(exampleEnv).status).toBe(0);
+
+    const seals = filesIn(clientAssets).filter((f) => /\/assets\/seal-[0-9a-f]{10}\.svg$/.test(f));
+    expect(seals).toHaveLength(1);
+    expect(readFileSync(seals[0] ?? '')).toEqual(readFileSync(join(root, 'content.example.seal.svg')));
+  });
+
+  it('keeps the content out of client code', () => {
+    expect(viteBuild(exampleEnv).status).toBe(0);
+    const content = parse(readFileSync(join(root, exampleEnv.INVITATION_CONTENT), 'utf8'));
+
+    const client = filesIn(clientAssets)
+      .filter((f) => /\.(js|css|html)$/.test(f))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    expect(client).not.toBe('');
+    for (const text of [
+      'virtual:invitation-content',
+      content.venue.nameJa,
+      content.venue.address,
+      content.greeting.paragraphs[0],
+      content.notes[0].body,
+      content.og.title,
+    ]) {
+      expect(client).not.toContain(text);
+    }
   });
 
   it('lets browsers keep hashed assets but never pages', async () => {
