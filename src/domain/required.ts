@@ -25,7 +25,8 @@ function targets(target: GuestTarget, guest: Guest, attending: boolean): boolean
   }
 }
 
-function isRequired(required: InvitationRequired, anyAttending: boolean): boolean {
+/** Whether an invitation field must be answered, given whether any guest attends. */
+export function isRequired(required: InvitationRequired, anyAttending: boolean): boolean {
   switch (required) {
     case 'always':
       return true;
@@ -36,10 +37,14 @@ function isRequired(required: InvitationRequired, anyAttending: boolean): boolea
   }
 }
 
+/** The guest fields that apply to a guest who attends, or who does not. */
+export function guestFieldsFor(guest: Guest, attending: boolean): GuestField[] {
+  return guestFields.filter((f) => targets(f.target, guest, attending));
+}
+
 /** The guest fields that apply to a guest, given the attendance in `answers`. */
 export function applicableGuestFields(guest: Guest, answers: Answers): GuestField[] {
-  const attending = isAttending(guest, answers);
-  return guestFields.filter((f) => targets(f.target, guest, attending));
+  return guestFieldsFor(guest, isAttending(guest, answers));
 }
 
 /** Required fields without an answer, guest by guest in roster order, then the invitation's. */
