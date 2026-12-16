@@ -6,12 +6,16 @@ const targets = {
     host: 'invite-stg.pipepasta.com',
     accessTeamDomain: 'dawn-smoke-9a16.cloudflareaccess.com',
     accessAud: 'b41959021bce47302a6062c805d1035a2251f5182a838f423693fd7d67d1c7d5',
+    emailFrom: 'RSVP STG <notify@invite-stg.pipepasta.com>',
+    subjectPrefix: '[STG] ',
   },
   production: {
     worker: 'invitation',
     host: 'invite.pipepasta.com',
     accessTeamDomain: '',
     accessAud: '',
+    emailFrom: 'RSVP <notify@invite.pipepasta.com>',
+    subjectPrefix: '',
   },
 };
 
@@ -32,6 +36,7 @@ if (!target.accessTeamDomain || !target.accessAud) {
 }
 
 export default defineConfig({
+  email: { from: target.emailFrom },
   routing: {
     isr: false,
     headers: {
@@ -45,6 +50,7 @@ export default defineConfig({
     vars: {
       ACCESS_TEAM_DOMAIN: target.accessTeamDomain,
       ACCESS_AUD: target.accessAud,
+      NOTIFY_SUBJECT_PREFIX: target.subjectPrefix,
     },
   },
   cloudflare: {

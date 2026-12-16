@@ -3,11 +3,12 @@ import type { CloudContext, RenderAssetTags } from 'void';
 import { db } from 'void/db';
 import { newId } from '../admin/ids';
 import { readStamp, STALE_MESSAGE, type Stamp } from '../admin/submit';
-import { changedAnswers, type GuestId } from '../domain/answers';
+import { changedAnswers, type GuestId, type Submission } from '../domain/answers';
 import { acceptsGuestSubmission } from '../domain/deadline';
 import { parseReply, type ReplyFields, replyFieldsFrom } from '../domain/reply-form';
 import { missingRequired } from '../domain/required';
 import { invitationStatus } from '../domain/status';
+import { notifyReply } from '../notify/send';
 import { applyAnswerChange, changeSetSaved, type GuestInvitation, loadByToken } from '../store/answer-store';
 import { replyByLine } from './format';
 import { GuestPage } from './page';
@@ -75,6 +76,15 @@ export async function showInvitation(c: CloudContext, assetTags: RenderAssetTags
   return renderPage(c, assetTags, loaded, state, { now, preview: c.req.query('preview') === '1' });
 }
 
+/** How many of the guests attend and decline once the submission is saved; a guest's reply answers every one. */
+function attendanceCounts(guests: readonly CardGuest[], submission: Submission) {
+  const answers = guests.map((g) => submission.guests.get(g.id)?.get('attendance'));
+  return {
+    attending: answers.filter((a) => a === 'yes').length,
+    declining: answers.filter((a) => a === 'no').length,
+  };
+}
+
 /** The posted fields that are text; the reply card has no others. */
 function textFields(body: Record<string, unknown>): ReplyFields {
   return Object.fromEntries(
@@ -125,6 +135,17 @@ export async function receiveReply(c: CloudContext, assetTags: RenderAssetTags, 
     changes: [first, ...rest],
     now,
   });
+  if (outcome === 'applied') {
+    const { invitation } = loaded;
+    const notice = {
+      addresseeJa: invitation.addresseeJa,
+      isChange: loaded.hasGuestAnswer,
+      ...attendanceCounts(cardGuests(loaded), parsed.submission),
+      adminUrl: `${new URL(c.req.url).origin}/admin/invitations/${invitation.id}`,
+    };
+    // After the response: the guest never waits for the mail, and a failed send is only recorded.
+    c.executionCtx.waitUntil(notifyReply(stamp.changeSetId, notice, c.env.NOTIFY_SUBJECT_PREFIX));
+  }
   if (outcome !== 'stale') return saved();
   const current = await loadByToken(db, token);
   return current ? stale(current) : null;
