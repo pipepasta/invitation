@@ -134,11 +134,17 @@ export function RosterFormView({
       {isNew && <input type="hidden" name="invitation_id" value={invitationId} />}
       <label>
         宛名（漢字）
-        <input name="addressee_ja" value={values.addresseeJa} required />
+        <input name="addressee_ja" value={values.addresseeJa} required aria-describedby="addressee-ja-hint" />
+        <small id="addressee-ja-hint">
+          封筒に書く宛名です。「様」まで入れてください（例：山田 太郎 様／花子 様、山田様 ご家族様）。
+        </small>
       </label>
       <label>
         宛名（英字）
-        <input name="addressee_en" value={values.addresseeEn} required />
+        <input name="addressee_en" value={values.addresseeEn} required aria-describedby="addressee-en-hint" />
+        <small id="addressee-en-hint">
+          封筒の英字の宛名です。名・姓の順に入れてください（例：Taro &amp; Hanako Yamada）。
+        </small>
       </label>
       <label>
         メモ（ゲストには見えません）
@@ -154,7 +160,13 @@ export function RosterFormView({
             <input type="hidden" name={field('id')} value={guest.id} />
             <label>
               {`ゲスト${n}の名前`}
-              <input name={field('name')} value={guest.name} required={existing} />
+              <input
+                name={field('name')}
+                value={guest.name}
+                required={existing}
+                aria-describedby={`guests-${index}-name-hint`}
+              />
+              <small id={`guests-${index}-name-hint`}>敬称なしで入れてください。「様」は画面で付けます。</small>
             </label>
             <label>
               {`ゲスト${n}の区分`}
