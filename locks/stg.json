@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "source": {
+    "account_id": "c59ca92db477a1c3a3ba2c958769e1be",
+    "name": "invitation-stg",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [
+      {
+        "pattern": "invite-stg.pipepasta.com",
+        "custom_domain": true
+      }
+    ]
+  },
+  "resolved": {
+    "account_id": "c59ca92db477a1c3a3ba2c958769e1be",
+    "name": "invitation-stg",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [
+      {
+        "pattern": "invite-stg.pipepasta.com",
+        "custom_domain": true
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "invitation-stg-db",
+        "database_id": "900f46a0-8857-4ea3-98b9-0cd8f17c2bd1",
+        "migrations_dir": "./db/migrations"
+      }
+    ]
+  },
+  "text": "{\n  \"account_id\": \"c59ca92db477a1c3a3ba2c958769e1be\",\n  \"name\": \"invitation-stg\",\n  \"workers_dev\": false,\n  \"preview_urls\": false,\n  \"routes\": [\n    {\n      \"pattern\": \"invite-stg.pipepasta.com\",\n      \"custom_domain\": true\n    }\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"invitation-stg-db\",\n      \"database_id\": \"900f46a0-8857-4ea3-98b9-0cd8f17c2bd1\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ]\n}\n"
+}

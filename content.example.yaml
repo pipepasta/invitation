@@ -1,0 +1,37 @@
+# Dummy content for the dev server and tests. Real content lives outside this
+# repository; point INVITATION_CONTENT at it when building for a deploy.
+couple:
+  groom: { ja: 架空 太郎, en: Taro Kakuu }
+  bride: { ja: 架空 花子, en: Hanako Kakuu }
+  monogram: T&H
+event:
+  date: 2099-01-01
+  startsAt: 2099-01-01T11:00:00+09:00
+  endsAt: 2099-01-01T15:00:00+09:00
+schedule:
+  - { time: "10:30", title: 受付開始, place: エントランス }
+  - { time: "11:00", title: 挙式, place: チャペル }
+  - { time: "12:00", title: 披露宴, place: バンケット }
+venue:
+  nameJa: 見本記念チャペル
+  nameEn: Sample Memorial Chapel
+  postalCode: 000-0000
+  address: 架空県架空市見本町1-2-3
+  tel: 000-0000-0000
+  mapUrl: https://example.com/map
+  access:
+    - { label: 電車, text: 架空駅から徒歩5分 }
+  shuttle:
+    text: 架空駅から無料の送迎バスがあります
+    url: https://example.com/shuttle.pdf
+greeting:
+  paragraphs:
+    - 謹啓　皆様にはお健やかにお過ごしのこととお慶び申し上げます
+    - このたび私たちは結婚式を挙げることになりました
+  dateLine: 二〇九八年 吉日
+  signature: 架空 太郎・架空 花子
+notes:
+  - { title: 服装について, body: 平服でお越しください }
+og:
+  title: 結婚式のご案内
+  description: ご出欠のお返事をお願いいたします
