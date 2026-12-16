@@ -1,0 +1,17 @@
+# Git hooks, installed by `npm install` through the prepare script.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome
+      glob: "*.{js,mjs,cjs,ts,tsx,json,jsonc,css}"
+      run: mise exec -- npx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    - name: typecheck
+      run: mise exec -- npm run --silent typecheck
+    - name: private data
+      run: mise exec -- node scripts/check-pii.mjs --staged
+
+pre-push:
+  jobs:
+    - name: test
+      run: mise exec -- npm test

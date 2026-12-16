@@ -6,10 +6,13 @@
     "node": ">=24.22.0"
   },
   "scripts": {
+    "prepare": "lefthook install",
     "dev": "vite",
     "build": "vite build && node scripts/check-pii.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write ."
   },
   "dependencies": {
     "jose": "^6.3.1",
@@ -18,7 +21,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "hono": "^4.13.27",
+    "lefthook": "2.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
@@ -29,6 +34,7 @@
     "esbuild@0.28.2": true,
     "better-sqlite3@13.2.0": true,
     "fsevents@2.3.3": true,
-    "workerd@1.20261208.1": true
+    "workerd@1.20261208.1": true,
+    "lefthook": false
   }
 }

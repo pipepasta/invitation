@@ -6,16 +6,13 @@ describe('parseDeadline', () => {
     expect(parseDeadline('2099-03-31')?.toISOString()).toBe('2099-03-31T14:59:59.999Z');
   });
 
-  it.each(['2099/03/31', '2099-3-31', '2099-02-30', '2099-13-01', '', '2099-03-31T23:59'])(
-    'rejects %j',
-    (text) => {
-      expect(parseDeadline(text)).toBeNull();
-    },
-  );
+  it.each(['2099/03/31', '2099-3-31', '2099-02-30', '2099-13-01', '', '2099-03-31T23:59'])('rejects %j', (text) => {
+    expect(parseDeadline(text)).toBeNull();
+  });
 });
 
 describe('acceptsGuestSubmission', () => {
-  const deadline = parseDeadline('2099-03-31')!;
+  const deadline = parseDeadline('2099-03-31') ?? expect.unreachable();
   const lastSecond = new Date('2099-03-31T23:59:59+09:00');
   const nextSecond = new Date('2099-04-01T00:00:00+09:00');
 
