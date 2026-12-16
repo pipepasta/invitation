@@ -66,13 +66,15 @@ const decode = (s: string) =>
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
 
-/** The named fields of the page's form, with their drawn values; good enough for the admin's markup. */
+/** The named fields of the page's first form, with their drawn values, as a browser would send them. */
 export function formFields(html: string): Record<string, string> {
   const form = /<form[\s\S]*?<\/form>/.exec(html)?.[0] ?? '';
   const fields: Record<string, string> = {};
-  for (const [, attrs] of form.matchAll(/<input([^>]*)>/g)) {
-    const name = /name="([^"]*)"/.exec(attrs ?? '')?.[1];
-    if (name) fields[name] = decode(/value="([^"]*)"/.exec(attrs ?? '')?.[1] ?? '');
+  for (const [, attrs = ''] of form.matchAll(/<input([^>]*)>/g)) {
+    const name = /name="([^"]*)"/.exec(attrs)?.[1];
+    // A radio button or checkbox is sent only when it is checked.
+    if (/type="(radio|checkbox)"/.test(attrs) && !/\schecked/.test(attrs)) continue;
+    if (name) fields[name] = decode(/value="([^"]*)"/.exec(attrs)?.[1] ?? '');
   }
   for (const [, name, options] of form.matchAll(/<select name="([^"]*)"[^>]*>([\s\S]*?)<\/select>/g)) {
     const selected =

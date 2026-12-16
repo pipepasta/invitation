@@ -2,13 +2,13 @@ import { deadline, sealUrl } from 'virtual:invitation-content';
 import type { CloudContext, RenderAssetTags } from 'void';
 import { db } from 'void/db';
 import { newId } from '../admin/ids';
-import type { Stamp } from '../admin/submit';
-import type { GuestId } from '../domain/answers';
+import { readStamp, STALE_MESSAGE, type Stamp } from '../admin/submit';
+import { changedAnswers, type GuestId } from '../domain/answers';
 import { acceptsGuestSubmission } from '../domain/deadline';
-import { replyFieldsFrom } from '../domain/reply-form';
+import { parseReply, type ReplyFields, replyFieldsFrom } from '../domain/reply-form';
 import { missingRequired } from '../domain/required';
 import { invitationStatus } from '../domain/status';
-import { type GuestInvitation, loadByToken } from '../store/answer-store';
+import { applyAnswerChange, changeSetSaved, type GuestInvitation, loadByToken } from '../store/answer-store';
 import { replyByLine } from './format';
 import { GuestPage } from './page';
 import { type CardGuest, type CardState, ReplyCard } from './reply-card';
@@ -73,4 +73,59 @@ export async function showInvitation(c: CloudContext, assetTags: RenderAssetTags
   const now = new Date();
   const state = currentCard(loaded, now, c.req.query('edit') !== undefined);
   return renderPage(c, assetTags, loaded, state, { now, preview: c.req.query('preview') === '1' });
+}
+
+/** The posted fields that are text; the reply card has no others. */
+function textFields(body: Record<string, unknown>): ReplyFields {
+  return Object.fromEntries(
+    Object.entries(body).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
+}
+
+/**
+ * POST /i/:token/rsvp, the reply card. A saved reply, a card with nothing changed, and the same card
+ * sent again all get 303 to the reply card on the page. Otherwise the page comes back landed, without
+ * the envelope: with the missing answers marked (400), with the closed card after the deadline (409),
+ * or drawn again with the answers as they are now when someone saved since the card was drawn (409).
+ * Null when the token is not live.
+ */
+export async function receiveReply(c: CloudContext, assetTags: RenderAssetTags, token: string) {
+  const loaded = await loadByToken(db, token);
+  if (!loaded) return null;
+  const body = await c.req.parseBody();
+  const stamp = readStamp(body);
+  if (!stamp) return c.text('フォームが壊れています。ページを開き直してください。', 400);
+  const now = new Date();
+  const saved = () => c.redirect(`/i/${token}#rsvp`, 303);
+  const stale = (current: GuestInvitation) => {
+    const values = replyFieldsFrom(cardGuests(current), current.answers);
+    const state: CardState = { kind: 'form', values, errors: [], missing: [], alert: STALE_MESSAGE };
+    return renderPage(c, assetTags, current, state, { now, status: 409, envelope: false });
+  };
+
+  // A card drawn before the latest answer is either this same reply sent again, or stale.
+  const drawnBefore = stamp.baseEventId !== loaded.baseEventId;
+  if (drawnBefore && (await changeSetSaved(db, stamp.changeSetId))) return saved();
+  if (!acceptsGuestSubmission(now, deadline, loaded.hasGuestAnswer)) {
+    return renderPage(c, assetTags, loaded, { kind: 'closed' }, { now, status: 409, envelope: false });
+  }
+  if (drawnBefore) return stale(loaded);
+
+  const fields = textFields(body);
+  const parsed = parseReply(fields, cardGuests(loaded));
+  if (!parsed.ok) {
+    const state: CardState = { kind: 'form', values: fields, errors: parsed.errors, missing: [] };
+    return renderPage(c, assetTags, loaded, state, { now, status: 400, envelope: false, stamp });
+  }
+  const [first, ...rest] = changedAnswers(loaded.answers, parsed.submission);
+  if (!first) return saved();
+  const outcome = await applyAnswerChange(db, {
+    ...stamp,
+    invitationId: loaded.invitation.id,
+    changes: [first, ...rest],
+    now,
+  });
+  if (outcome !== 'stale') return saved();
+  const current = await loadByToken(db, token);
+  return current ? stale(current) : null;
 }

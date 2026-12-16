@@ -1,7 +1,8 @@
 import { answerEvents, changeSets, guests, invitations } from '@schema';
 import { and, type db as appDb, asc, eq, isNull, type SQLWrapper, sql } from 'void/db';
-import { type Answers, answersFromRows, type GuestId } from '../domain/answers';
+import { type AnswerChange, type Answers, answersFromRows, type GuestId } from '../domain/answers';
 import type { GuestRow, InvitationRow } from '../domain/roster';
+import { guardedChangeSet } from './change-set';
 
 type Db = typeof appDb;
 
@@ -67,4 +68,54 @@ export async function loadByToken(db: Db, token: string): Promise<GuestInvitatio
     baseEventId: found.baseEventId,
     hasGuestAnswer: Boolean(found.hasGuestAnswer),
   };
+}
+
+export type AnswerOutcome = 'applied' | 'duplicate' | 'stale';
+
+/** Whether a save with this change set id went in, so a form sent again is the same save. */
+export async function changeSetSaved(db: Db, changeSetId: string): Promise<boolean> {
+  const [saved] = await db.select({ id: changeSets.id }).from(changeSets).where(eq(changeSets.id, changeSetId));
+  return saved !== undefined;
+}
+
+/**
+ * Appends a guest's changed answers and their change set in one batch, only while the reply card's
+ * base event is still the invitation's latest answer event (see guardedChangeSet). A card sent twice
+ * comes back as 'duplicate' and one drawn before another save as 'stale'; neither writes anything.
+ */
+export async function applyAnswerChange(
+  db: Db,
+  input: {
+    changeSetId: string;
+    invitationId: string;
+    baseEventId: number;
+    changes: readonly [AnswerChange, ...AnswerChange[]];
+    now: Date;
+  },
+): Promise<AnswerOutcome> {
+  const { changeSetId, invitationId, baseEventId, changes, now } = input;
+  try {
+    await db.batch([
+      guardedChangeSet(
+        db,
+        { id: changeSetId, invitationId, kind: 'answers', actor: 'guest', actorEmail: null, now },
+        { latestEventId: latestAnswerEventId(invitationId), baseEventId },
+      ),
+      ...changes.map((c) =>
+        db.insert(answerEvents).values({
+          changeSetId,
+          invitationId,
+          guestId: c.guestId,
+          fieldKey: c.fieldKey,
+          value: c.value === null ? null : JSON.stringify(c.value),
+        }),
+      ),
+    ]);
+    return 'applied';
+  } catch (error) {
+    if (await changeSetSaved(db, changeSetId)) return 'duplicate';
+    const latest = await db.get<{ id: number }>(sql`SELECT ${latestAnswerEventId(invitationId)} AS id`);
+    if (latest?.id !== baseEventId) return 'stale';
+    throw error;
+  }
 }

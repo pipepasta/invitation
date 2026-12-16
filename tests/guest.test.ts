@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId, newToken } from '../src/admin/ids';
-import { startAdminApp } from './admin-app';
+import { formFields, startAdminApp } from './admin-app';
 
 let app: Awaited<ReturnType<typeof startAdminApp>>;
 beforeAll(async () => {
@@ -157,5 +157,238 @@ describe('recording the open', () => {
 
     expect(response.status).toBe(404);
     expect((await openedAt())?.opened_at ?? null).toBeNull();
+  });
+});
+
+const STALE = 'ほかの場所で更新されました。内容を確かめてからもう一度送ってください';
+const address = { 'address.postalCode': '100-0001', 'address.address': '東京都千代田区千代田1-1' };
+const changeSetCount = async () => (await app.query<{ n: number }>('SELECT COUNT(*) AS n FROM change_sets'))[0]?.n;
+const answerEvents = () =>
+  app.query<{ guest_id: string | null; field_key: string; value: string | null }>(
+    'SELECT guest_id, field_key, value FROM answer_events ORDER BY id',
+  );
+
+/** The reply card as drawn on the guest page, with its hidden ids. */
+async function card(token: string) {
+  return formFields(await (await guest(`/i/${token}`)).text());
+}
+const send = (token: string, fields: Record<string, string>) => app.post(`/i/${token}/rsvp`, fields);
+
+/** Answers some fields as the admin would on the guest's behalf. */
+async function adminAnswers(invitationId: string, rows: [string | null, string, unknown][]) {
+  const db = app.t.env.DB as D1Database;
+  const changeSetId = newId();
+  await db
+    .prepare(
+      `INSERT INTO change_sets (id, invitation_id, kind, actor, actor_email, created_at) VALUES (?, ?, 'answers', 'admin', 'admin@example.com', ?)`,
+    )
+    .bind(changeSetId, invitationId, Date.now())
+    .run();
+  for (const [guestId, key, value] of rows) {
+    await db
+      .prepare(
+        'INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) VALUES (?, ?, ?, ?, ?)',
+      )
+      .bind(changeSetId, invitationId, guestId, key, JSON.stringify(value))
+      .run();
+  }
+}
+
+describe('sending the reply card', () => {
+  it('saves a reply as one change set by the guest, then appends only what a later reply changes', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const [taro] = guestIds;
+    const first = { ...(await card(token)), [`g.${taro}.attendance`]: 'yes', ...address, message: 'おめでとう' };
+
+    const response = await send(token, first);
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/i/${token}#rsvp`);
+    expect(await app.query('SELECT kind, actor, actor_email FROM change_sets')).toEqual([
+      { kind: 'answers', actor: 'guest', actor_email: null },
+    ]);
+    const saved = await answerEvents();
+    expect(saved).toHaveLength(3);
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        { guest_id: taro, field_key: 'attendance', value: '"yes"' },
+        { guest_id: null, field_key: 'address', value: '{"postalCode":"1000001","address":"東京都千代田区千代田1-1"}' },
+        { guest_id: null, field_key: 'message', value: '"おめでとう"' },
+      ]),
+    );
+
+    const second = await send(token, { ...(await card(token)), message: 'またね' });
+
+    expect(second.status).toBe(303);
+    expect(await changeSetCount()).toBe(2);
+    expect((await answerEvents()).slice(3)).toEqual([{ guest_id: null, field_key: 'message', value: '"またね"' }]);
+  });
+
+  it('shows thanks and the answers once the reply is complete', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    await send(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'yes', ...address });
+
+    const html = await (await guest(`/i/${token}`)).text();
+
+    expect(html).toContain('<span class="foil">Thank you</span>');
+    expect(html).toContain('<dt>ご出欠</dt><dd>ご出席</dd>');
+    expect(html).toContain('当日お会いできるのを楽しみにしています');
+  });
+
+  it('appends nothing for a card sent with nothing changed', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    await send(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
+
+    const response = await send(token, await card(token));
+
+    expect(response.status).toBe(303);
+    expect(await changeSetCount()).toBe(1);
+  });
+
+  it('saves the same card once when it is sent twice at the same time', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const filled = { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'yes', ...address };
+
+    const responses = await Promise.all([send(token, filled), send(token, filled)]);
+
+    expect(responses.map((r) => [r.status, r.headers.get('location')])).toEqual([
+      [303, `/i/${token}#rsvp`],
+      [303, `/i/${token}#rsvp`],
+    ]);
+    expect(await changeSetCount()).toBe(1);
+    expect(await answerEvents()).toHaveLength(2);
+  });
+
+  it('saves only one of two different cards drawn together and sent at the same time', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const one = { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' };
+    const other = { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'yes', ...address };
+
+    const responses = await Promise.all([send(token, one), send(token, other)]);
+
+    expect(responses.map((r) => r.status).sort()).toEqual([303, 409]);
+    expect(await changeSetCount()).toBe(1);
+  });
+
+  it('answers the same card sent again after its save as the first time, even with other values', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const filled = { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' };
+    await send(token, filled);
+
+    const again = await send(token, { ...filled, message: '二度目' });
+
+    expect([again.status, again.headers.get('location')]).toEqual([303, `/i/${token}#rsvp`]);
+    expect(await changeSetCount()).toBe(1);
+  });
+
+  it('refuses a card drawn before another reply was saved, and draws it again with the answers now', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const older = await card(token);
+    const newer = await card(token);
+    await send(token, { ...newer, [`g.${guestIds[0]}.attendance`]: 'no', message: '先に送信' });
+
+    const response = await send(token, { ...older, [`g.${guestIds[0]}.attendance`]: 'yes', ...address });
+    const html = await response.text();
+
+    expect(response.status).toBe(409);
+    expect(html).toContain(STALE);
+    expect(html).toContain('先に送信');
+    expect(html).not.toContain('id="stage"');
+    expect(await changeSetCount()).toBe(1);
+  });
+
+  it.each([
+    ['attendance', (_: string[]) => ({}), 'ご出席・ご欠席のどちらかを選んでください'],
+    [
+      "an attending child's meal",
+      ([, child]: string[]) => ({ [`g.${child}.attendance`]: 'yes', ...address }),
+      'お食事を選んでください',
+    ],
+    [
+      'the address when anyone attends',
+      ([, child]: string[]) => ({ [`g.${child}.attendance`]: 'yes', [`g.${child}.kidsMeal`]: 'kids' }),
+      '郵便番号とご住所を入れてください',
+    ],
+  ])('asks for %s and keeps what was typed, writing nothing', async (_, fill, message) => {
+    const { token, guestIds } = await invitation([
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 陽向', kind: 'child' },
+    ]);
+    const [taro] = guestIds;
+
+    const response = await send(token, {
+      ...(await card(token)),
+      [`g.${taro}.attendance`]: 'no',
+      message: '書きかけ',
+      ...fill(guestIds),
+    });
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(html).toContain(message);
+    expect(html).toContain('>書きかけ</textarea>');
+    expect(html).not.toContain('id="stage"');
+    expect(await changeSetCount()).toBe(0);
+  });
+
+  it('needs no address when everyone declines', async () => {
+    const { token, guestIds } = await invitation([
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 花子', kind: 'adult' },
+    ]);
+    const [taro, hanako] = guestIds;
+
+    const response = await send(token, {
+      ...(await card(token)),
+      [`g.${taro}.attendance`]: 'no',
+      [`g.${hanako}.attendance`]: 'no',
+    });
+
+    expect(response.status).toBe(303);
+    expect((await answerEvents()).map((e) => [e.guest_id, e.field_key, e.value])).toEqual([
+      [taro, 'attendance', '"no"'],
+      [hanako, 'attendance', '"no"'],
+    ]);
+  });
+});
+
+describe('after the deadline', () => {
+  // The dev and test deadline is 2098-12-31 in Japan.
+  const afterDeadline = new Date('2099-01-15T00:00:00Z');
+
+  it('refuses a change from a guest who replied before, and shows the answers instead of the form', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    await send(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
+    const drawn = await card(token);
+    vi.useFakeTimers({ toFake: ['Date'], now: afterDeadline });
+
+    const response = await send(token, { ...drawn, [`g.${guestIds[0]}.attendance`]: 'yes', ...address });
+    const page = await (await guest(`/i/${token}`)).text();
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain('変更はお二人へ直接ご連絡ください');
+    expect(await changeSetCount()).toBe(1);
+    expect(page).not.toContain('<form');
+    expect(page).toContain('<dt>ご出欠</dt><dd>ご欠席</dd>');
+  });
+
+  it("accepts a guest's first reply even when the admin answered some fields for them", async () => {
+    const { id, token, guestIds } = await invitation([
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 花子', kind: 'adult' },
+    ]);
+    const [taro, hanako] = guestIds;
+    await adminAnswers(id, [[taro ?? null, 'attendance', 'yes']]);
+    vi.useFakeTimers({ toFake: ['Date'], now: afterDeadline });
+    const html = await (await guest(`/i/${token}`)).text();
+
+    const response = await send(token, { ...formFields(html), [`g.${hanako}.attendance`]: 'no', ...address });
+
+    expect(html).toContain('追加でお伺いしたい項目があります');
+    expect(response.status).toBe(303);
+    expect(await app.query('SELECT actor FROM change_sets ORDER BY created_at')).toEqual([
+      { actor: 'admin' },
+      { actor: 'guest' },
+    ]);
   });
 });
