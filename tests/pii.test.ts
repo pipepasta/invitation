@@ -46,6 +46,27 @@ describe('check-pii --staged', () => {
     expect(status, output).toBe(0);
   });
 
+  it("passes the app's own notification senders", () => {
+    const dir = repoWithStaged({
+      'void.config.ts':
+        "from: 'RSVP <notify@invite.pipepasta.com>'; from: 'RSVP STG <notify@invite-stg.pipepasta.com>'",
+    });
+
+    const { status, output } = checkStaged(dir);
+
+    expect(status, output).toBe(0);
+  });
+
+  it("refuses another address on the app's own domain", () => {
+    const other = ['someone', 'invite.pipepasta.com'].join('@');
+    const dir = repoWithStaged({ 'src/a.ts': `const to = "${other}";` });
+
+    const { status, output } = checkStaged(dir);
+
+    expect(status).not.toBe(0);
+    expect(output).toContain(`src/a.ts: email address ${other}`);
+  });
+
   it('refuses a staged email address on a real domain', () => {
     const dir = repoWithStaged({ 'src/a.ts': `const to = "${realLookingAddress}";` });
 
