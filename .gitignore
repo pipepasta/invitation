@@ -2,3 +2,17 @@
 
 # macOS
 .DS_Store
+
+# dependencies and build output
+node_modules
+dist
+.void
+.cloudflare
+
+# local env files (secrets, private content paths)
+.env
+.env.*
+
+# void.lock.json is swapped in per target by scripts/void.sh from locks/
+/void.lock.json
+.void-wrangler.jsonc
