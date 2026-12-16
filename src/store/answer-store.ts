@@ -1,8 +1,8 @@
 import { answerEvents, changeSets, guests, invitations } from '@schema';
-import { and, type db as appDb, asc, eq, isNull, type SQLWrapper, sql } from 'void/db';
+import { and, type db as appDb, asc, eq, isNull, type SQL, type SQLWrapper, sql } from 'void/db';
 import { type AnswerChange, type Answers, answersFromRows, type GuestId } from '../domain/answers';
 import type { GuestRow, InvitationRow } from '../domain/roster';
-import { guardedChangeSet } from './change-set';
+import { type Actor, guardedChangeSet } from './change-set';
 
 type Db = typeof appDb;
 
@@ -21,9 +21,24 @@ export type GuestInvitation = {
 };
 
 /** The invitation behind a token, or null when there is none or it was archived. */
-export async function loadByToken(db: Db, token: string): Promise<GuestInvitation | null> {
-  const live = and(eq(invitations.token, token), isNull(invitations.archivedAt));
-  const invitationId = sql`(SELECT id FROM invitations WHERE token = ${token} AND archived_at IS NULL)`;
+export function loadByToken(db: Db, token: string): Promise<GuestInvitation | null> {
+  // Subqueries name the invitation through its token: Drizzle writes a column of the outer table
+  // without its table name, which SQLite would read as a column of the inner one.
+  return load(db, {
+    match: and(eq(invitations.token, token), isNull(invitations.archivedAt)),
+    invitationId: sql`(SELECT id FROM invitations WHERE token = ${token} AND archived_at IS NULL)`,
+  });
+}
+
+/** An invitation by its id, archived or not, as the admin's proxy answers see it. Null when there is none. */
+export function loadById(db: Db, invitationId: string): Promise<GuestInvitation | null> {
+  return load(db, { match: eq(invitations.id, invitationId), invitationId });
+}
+
+async function load(
+  db: Db,
+  { match, invitationId }: { match: SQL | undefined; invitationId: string | SQL },
+): Promise<GuestInvitation | null> {
   // The latest event per (guest, field). Built with the query builder: Drizzle's D1 batch cannot
   // bind the parameters of a raw db.all().
   const ranked = db
@@ -38,8 +53,6 @@ export async function loadByToken(db: Db, token: string): Promise<GuestInvitatio
     .where(sql`${answerEvents.invitationId} = ${invitationId}`)
     .as('ranked');
   const [[found], guestRows, answerRows] = await db.batch([
-    // Subqueries name the invitation through its token: Drizzle writes a column of the outer table
-    // without its table name, which SQLite would read as a column of the inner one.
     db
       .select({
         invitation: invitations,
@@ -48,7 +61,7 @@ export async function loadByToken(db: Db, token: string): Promise<GuestInvitatio
           WHERE invitation_id = ${invitationId} AND kind = 'answers' AND actor = 'guest')`,
       })
       .from(invitations)
-      .where(live),
+      .where(match),
     db
       .select()
       .from(guests)
@@ -79,26 +92,27 @@ export async function changeSetSaved(db: Db, changeSetId: string): Promise<boole
 }
 
 /**
- * Appends a guest's changed answers and their change set in one batch, only while the reply card's
- * base event is still the invitation's latest answer event (see guardedChangeSet). A card sent twice
- * comes back as 'duplicate' and one drawn before another save as 'stale'; neither writes anything.
+ * Appends changed answers and their change set in one batch, only while the form's base event is
+ * still the invitation's latest answer event (see guardedChangeSet). A form sent twice comes back
+ * as 'duplicate' and one drawn before another save as 'stale'; neither writes anything.
  */
 export async function applyAnswerChange(
   db: Db,
   input: {
     changeSetId: string;
     invitationId: string;
+    by: Actor;
     baseEventId: number;
     changes: readonly [AnswerChange, ...AnswerChange[]];
     now: Date;
   },
 ): Promise<AnswerOutcome> {
-  const { changeSetId, invitationId, baseEventId, changes, now } = input;
+  const { changeSetId, invitationId, by, baseEventId, changes, now } = input;
   try {
     await db.batch([
       guardedChangeSet(
         db,
-        { id: changeSetId, invitationId, kind: 'answers', actor: 'guest', actorEmail: null, now },
+        { id: changeSetId, invitationId, kind: 'answers', ...by, now },
         { latestEventId: latestAnswerEventId(invitationId), baseEventId },
       ),
       ...changes.map((c) =>

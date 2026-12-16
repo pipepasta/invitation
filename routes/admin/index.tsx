@@ -1,19 +1,13 @@
 import { deadline } from 'virtual:invitation-content';
 import { defineHandler } from 'void';
 import { db } from 'void/db';
+import { statusLabels } from '../../src/admin/answer-view';
 import { formatJst, Layout, ScrollTable } from '../../src/admin/layout';
 import { loadOverview } from '../../src/admin/roster-store';
 import { answersFromRows, type GuestId } from '../../src/domain/answers';
 import { missingRequired } from '../../src/domain/required';
-import { type InvitationStatus, invitationStatus } from '../../src/domain/status';
+import { invitationStatus } from '../../src/domain/status';
 import { notifyFailed, notifyState } from '../../src/notify/state';
-
-const statusLabels: Record<InvitationStatus, string> = {
-  unopened: '未開封',
-  openedNoReply: '開封済み・未回答',
-  partial: '未記入あり',
-  complete: '回答済み',
-};
 
 export const GET = defineHandler(async (c) => {
   const overview = await loadOverview(db);

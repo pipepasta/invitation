@@ -117,6 +117,19 @@ describe('parseReply', () => {
     expect(submission.invitation.get('message')).toBe('一行目\n二行目');
   });
 
+  it('lets required fields stay empty for proxy answers, still refusing values that do not read', () => {
+    const fields = { 'g.adult.attendance': 'yes', 'g.child.attendance': 'yes', 'g.child.kidsMeal': '' };
+    const parsed = parseReply(fields, [adult, partner, child], { allowMissing: true });
+
+    expect(parsed.ok && [...parsed.submission.guests.values()].map((v) => Object.fromEntries(v))).toEqual([
+      { attendance: 'yes', allergy: null },
+      { attendance: null },
+      { attendance: 'yes', allergy: null, kidsMeal: null },
+    ]);
+    expect(parseReply({ 'g.adult.attendance': 'maybe' }, [adult], { allowMissing: true }).ok).toBe(false);
+    expect(parseReply({ 'address.postalCode': '1000001' }, [adult], { allowMissing: true }).ok).toBe(false);
+  });
+
   it('ignores fields of guests who are not on the invitation', () => {
     const submission = ok({ 'g.adult.attendance': 'no', 'g.gone.attendance': 'yes' }, [adult]);
 

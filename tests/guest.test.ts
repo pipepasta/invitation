@@ -210,24 +210,12 @@ async function card(token: string) {
 }
 const send = (token: string, fields: Record<string, string>) => app.post(`/i/${token}/rsvp`, fields);
 
-/** Answers some fields as the admin would on the guest's behalf. */
-async function adminAnswers(invitationId: string, rows: [string | null, string, unknown][]) {
-  const db = app.t.env.DB as D1Database;
-  const changeSetId = newId();
-  await db
-    .prepare(
-      `INSERT INTO change_sets (id, invitation_id, kind, actor, actor_email, created_at) VALUES (?, ?, 'answers', 'admin', 'admin@example.com', ?)`,
-    )
-    .bind(changeSetId, invitationId, Date.now())
-    .run();
-  for (const [guestId, key, value] of rows) {
-    await db
-      .prepare(
-        'INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) VALUES (?, ?, ?, ?, ?)',
-      )
-      .bind(changeSetId, invitationId, guestId, key, JSON.stringify(value))
-      .run();
-  }
+/** Answers some fields through the admin's proxy form, as the admin would on the guest's behalf. */
+async function adminAnswers(invitationId: string, fields: Record<string, string>) {
+  const action = `/admin/invitations/${invitationId}/answers`;
+  const { html } = await app.open(`/admin/invitations/${invitationId}`);
+  const response = await app.post(action, { ...formFields(html, action), ...fields });
+  if (response.status !== 303) throw new Error(`Proxy answers failed: ${response.status}`);
 }
 
 describe('sending the reply card', () => {
@@ -414,7 +402,7 @@ describe('after the deadline', () => {
       { name: '試験 花子', kind: 'adult' },
     ]);
     const [taro, hanako] = guestIds;
-    await adminAnswers(id, [[taro ?? null, 'attendance', 'yes']]);
+    await adminAnswers(id, { [`g.${taro}.attendance`]: 'yes' });
     vi.useFakeTimers({ toFake: ['Date'], now: afterDeadline });
     const html = await (await guest(`/i/${token}`)).text();
 

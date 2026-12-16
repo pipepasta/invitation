@@ -5,7 +5,7 @@ import { newId } from '../admin/ids';
 import { readStamp, STALE_MESSAGE, type Stamp } from '../admin/submit';
 import { changedAnswers, type GuestId, type Submission } from '../domain/answers';
 import { acceptsGuestSubmission } from '../domain/deadline';
-import { parseReply, type ReplyFields, replyFieldsFrom } from '../domain/reply-form';
+import { parseReply, replyFieldsFrom, replyFieldsOf } from '../domain/reply-form';
 import { missingRequired } from '../domain/required';
 import { invitationStatus } from '../domain/status';
 import { notifyReply } from '../notify/send';
@@ -86,13 +86,6 @@ function attendanceCounts(guests: readonly CardGuest[], submission: Submission) 
   };
 }
 
-/** The posted fields that are text; the reply card has no others. */
-function textFields(body: Record<string, unknown>): ReplyFields {
-  return Object.fromEntries(
-    Object.entries(body).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-  );
-}
-
 /**
  * POST /i/:token/rsvp, the reply card. A saved reply, a card with nothing changed, and the same card
  * sent again all get 303 to the reply card on the page. Otherwise the page comes back landed, without
@@ -122,7 +115,7 @@ export async function receiveReply(c: CloudContext, assetTags: RenderAssetTags, 
   }
   if (drawnBefore) return stale(loaded);
 
-  const fields = textFields(body);
+  const fields = replyFieldsOf(body);
   const parsed = parseReply(fields, cardGuests(loaded));
   if (!parsed.ok) {
     const state: CardState = { kind: 'form', values: fields, errors: parsed.errors, missing: [] };
@@ -133,6 +126,7 @@ export async function receiveReply(c: CloudContext, assetTags: RenderAssetTags, 
   const outcome = await applyAnswerChange(db, {
     ...stamp,
     invitationId: loaded.invitation.id,
+    by: { actor: 'guest', actorEmail: null },
     changes: [first, ...rest],
     now,
   });

@@ -1,0 +1,168 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEmailTestHarness, type EmailTestHarness } from 'void/email/testing';
+import { newId, newToken } from '../src/admin/ids';
+import { ADMIN_EMAIL, formFields, startAdminApp } from './admin-app';
+
+let app: Awaited<ReturnType<typeof startAdminApp>>;
+let inbox: EmailTestHarness;
+beforeAll(async () => {
+  app = await startAdminApp();
+});
+beforeEach(async () => {
+  await app.t.reset();
+  inbox = createEmailTestHarness();
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  await app.settle();
+  inbox.dispose();
+});
+afterAll(() => app.t.dispose());
+
+const STALE = 'ほかの場所で更新されました。内容を確かめてからもう一度送ってください';
+// The dev and test deadline is 2098-12-31 in Japan.
+const afterDeadline = new Date('2099-01-15T00:00:00Z');
+
+type GuestSpec = { name: string; kind: 'adult' | 'child'; archived?: boolean };
+
+/** Puts an invitation and its guests straight into D1, as the roster screens would have. */
+async function invitation(addresseeJa: string, guests: GuestSpec[], { archived = false, createdAt = Date.now() } = {}) {
+  const db = app.t.env.DB as D1Database;
+  const id = newId();
+  const token = newToken();
+  await db
+    .prepare(
+      `INSERT INTO invitations (id, token, addressee_ja, addressee_en, created_at, updated_at, archived_at)
+       VALUES (?, ?, ?, 'Shiken', ?, ?, ?)`,
+    )
+    .bind(id, token, addresseeJa, createdAt, createdAt, archived ? createdAt : null)
+    .run();
+  const guestIds: string[] = [];
+  for (const [index, guest] of guests.entries()) {
+    const guestId = newId();
+    guestIds.push(guestId);
+    await db
+      .prepare(
+        `INSERT INTO guests (id, invitation_id, position, name_ja, kind, archived_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(guestId, id, index + 1, guest.name, guest.kind, guest.archived ? createdAt : null, createdAt, createdAt)
+      .run();
+  }
+  return { id, token, guestIds };
+}
+
+const changeSets = () =>
+  app.query<{ kind: string; actor: string; actor_email: string | null }>(
+    'SELECT kind, actor, actor_email FROM change_sets ORDER BY created_at, id',
+  );
+const answerEvents = () =>
+  app.query<{ guest_id: string | null; field_key: string; value: string | null }>(
+    'SELECT guest_id, field_key, value FROM answer_events ORDER BY id',
+  );
+
+/** The proxy form on the invitation page, as drawn. */
+async function proxyForm(id: string) {
+  const { html } = await app.open(`/admin/invitations/${id}`);
+  return formFields(html, `/admin/invitations/${id}/answers`);
+}
+const sendProxy = (id: string, fields: Record<string, string>) => app.post(`/admin/invitations/${id}/answers`, fields);
+
+describe('answering on a guest’s behalf', () => {
+  it('saves what is known as one admin change set, after the deadline, without mail', async () => {
+    const { id, guestIds } = await invitation('試験 太郎 様／花子 様', [
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 花子', kind: 'child' },
+    ]);
+    const [taro, hanako] = guestIds;
+    const form = await proxyForm(id);
+    vi.useFakeTimers({ toFake: ['Date'], now: afterDeadline });
+
+    const response = await sendProxy(id, {
+      ...form,
+      [`g.${taro}.attendance`]: 'yes',
+      [`g.${hanako}.attendance`]: 'yes',
+    });
+    await app.settle();
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/admin/invitations/${id}?done=answered`);
+    expect(await changeSets()).toEqual([{ kind: 'answers', actor: 'admin', actor_email: ADMIN_EMAIL }]);
+    expect(await answerEvents()).toEqual([
+      { guest_id: taro, field_key: 'attendance', value: '"yes"' },
+      { guest_id: hanako, field_key: 'attendance', value: '"yes"' },
+    ]);
+    expect(inbox.messages).toEqual([]);
+    const { html } = await app.open(`/admin/invitations/${id}?done=answered`);
+    expect(html).toContain('代理の回答を保存しました：試験 太郎 様／花子 様');
+    expect(html).toContain('状態：<span id="answer-status">未記入あり</span>');
+    expect(html).toContain('未記入：試験 花子 様のお食事、ご住所');
+  });
+
+  it('appends only the fields a later save changes, and nothing for a form sent unchanged', async () => {
+    const { id, guestIds } = await invitation('試験 花子 様', [{ name: '試験 花子', kind: 'child' }]);
+    const [hanako] = guestIds;
+    await sendProxy(id, { ...(await proxyForm(id)), [`g.${hanako}.attendance`]: 'yes' });
+
+    const changed = await sendProxy(id, { ...(await proxyForm(id)), [`g.${hanako}.kidsMeal`]: 'kids' });
+    const unchanged = await sendProxy(id, await proxyForm(id));
+
+    expect(changed.headers.get('location')).toBe(`/admin/invitations/${id}?done=answered`);
+    expect(unchanged.headers.get('location')).toBe(`/admin/invitations/${id}?done=unchanged`);
+    expect((await answerEvents()).slice(1)).toEqual([{ guest_id: hanako, field_key: 'kidsMeal', value: '"kids"' }]);
+    expect(await changeSets()).toHaveLength(2);
+  });
+
+  it('clears an answer set back to 未回答', async () => {
+    const { id, guestIds } = await invitation('試験 太郎 様', [{ name: '試験 太郎', kind: 'adult' }]);
+    const [taro] = guestIds;
+    await sendProxy(id, { ...(await proxyForm(id)), [`g.${taro}.attendance`]: 'no' });
+
+    await sendProxy(id, { ...(await proxyForm(id)), [`g.${taro}.attendance`]: '' });
+
+    expect((await answerEvents()).map((e) => e.value)).toEqual(['"no"', null]);
+  });
+
+  it('refuses a value that does not read, naming the guest and field, and writes nothing', async () => {
+    const { id } = await invitation('試験 太郎 様', [{ name: '試験 太郎', kind: 'adult' }]);
+
+    const response = await sendProxy(id, { ...(await proxyForm(id)), 'address.postalCode': '100-001' });
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(html).toContain('ご住所：郵便番号を7桁の数字で入れてください');
+    expect(formFields(html, `/admin/invitations/${id}/answers`)['address.postalCode']).toBe('100-001');
+    expect(await changeSets()).toEqual([]);
+  });
+
+  it('applies the same form once when it is sent twice at the same time', async () => {
+    const { id, guestIds } = await invitation('試験 太郎 様', [{ name: '試験 太郎', kind: 'adult' }]);
+    const filled = { ...(await proxyForm(id)), [`g.${guestIds[0]}.attendance`]: 'no' };
+
+    const responses = await Promise.all([sendProxy(id, filled), sendProxy(id, filled)]);
+
+    expect(responses.map((r) => [r.status, r.headers.get('location')])).toEqual([
+      [303, `/admin/invitations/${id}?done=answered`],
+      [303, `/admin/invitations/${id}?done=answered`],
+    ]);
+    expect(await changeSets()).toHaveLength(1);
+    expect(await answerEvents()).toHaveLength(1);
+  });
+
+  it('refuses a form drawn before the guest replied, and writes nothing from it', async () => {
+    const { id, token, guestIds } = await invitation('試験 太郎 様', [{ name: '試験 太郎', kind: 'adult' }]);
+    const [taro] = guestIds;
+    const drawn = await proxyForm(id);
+    const card = formFields(await (await app.request(`/i/${token}`, {}, { signedIn: false })).text());
+    await app.post(`/i/${token}/rsvp`, { ...card, [`g.${taro}.attendance`]: 'no' });
+
+    const response = await sendProxy(id, { ...drawn, [`g.${taro}.attendance`]: 'yes' });
+    const html = await response.text();
+
+    expect(response.status).toBe(409);
+    expect(html).toContain(STALE);
+    expect(formFields(html, `/admin/invitations/${id}/answers`)[`g.${taro}.attendance`]).toBe('no');
+    expect(await changeSets()).toEqual([{ kind: 'answers', actor: 'guest', actor_email: null }]);
+    expect(await answerEvents()).toEqual([{ guest_id: taro, field_key: 'attendance', value: '"no"' }]);
+  });
+});

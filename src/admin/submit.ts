@@ -7,7 +7,7 @@ import { applyRosterChange } from './roster-store';
 
 export const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-/** The hidden fields every roster form carries: its own change set id and the roster event it was drawn at. */
+/** The hidden fields every form that saves carries: its own change set id and the latest event it was drawn at. */
 export type Stamp = { changeSetId: string; baseEventId: number };
 
 const stampSchema = z.object({
@@ -30,6 +30,7 @@ export const doneMessages = {
   restored: '招待を元に戻しました',
   guestArchived: 'ゲストを取り消しました',
   guestRestored: 'ゲストを元に戻しました',
+  answered: '代理の回答を保存しました',
 } as const;
 export type Done = keyof typeof doneMessages;
 
@@ -45,8 +46,8 @@ async function changeSetSaved(id: string): Promise<boolean> {
 }
 
 /**
- * Settles a form drawn before the invitation's latest roster event without reading the rest of it:
- * a repeat of a save that went in, or stale. Null when the form is current.
+ * Settles a form drawn before the invitation's latest event (roster or answer, as the form saves)
+ * without reading the rest of it: a repeat of a save that went in, or stale. Null when the form is current.
  */
 export async function settleOldForm(stamp: Stamp, currentBaseEventId: number): Promise<'duplicate' | 'stale' | null> {
   if (stamp.baseEventId === currentBaseEventId) return null;

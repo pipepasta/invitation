@@ -31,7 +31,8 @@ export async function startAdminApp() {
     .setProtectedHeader({ alg: 'RS256', kid: 'k' })
     .setIssuer(`https://${access.ACCESS_TEAM_DOMAIN}`)
     .setAudience(access.ACCESS_AUD)
-    .setExpirationTime('1h')
+    // Far ahead, so admin requests still pass when a test sets the clock after the reply deadline.
+    .setExpirationTime('200y')
     .sign(privateKey);
   const t: TestEnv = await createTestEnv({ vars: { ...access, ...notify } });
   const pending: Promise<unknown>[] = [];
@@ -84,9 +85,13 @@ const decode = (s: string) =>
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
 
-/** The named fields of the page's first form, with their drawn values, as a browser would send them. */
-export function formFields(html: string): Record<string, string> {
-  const form = /<form[\s\S]*?<\/form>/.exec(html)?.[0] ?? '';
+/**
+ * The named fields of a form on the page, with their drawn values, as a browser would send them: the
+ * form that posts to `action`, or the page's first form.
+ */
+export function formFields(html: string, action?: string): Record<string, string> {
+  const forms = html.match(/<form[\s\S]*?<\/form>/g) ?? [];
+  const form = (action ? forms.find((f) => f.startsWith(`<form method="post" action="${action}"`)) : forms[0]) ?? '';
   const fields: Record<string, string> = {};
   for (const [, attrs = ''] of form.matchAll(/<input([^>]*)>/g)) {
     const name = /name="([^"]*)"/.exec(attrs)?.[1];
