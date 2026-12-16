@@ -1,7 +1,7 @@
 import type { CloudContext } from 'void';
 import { db } from 'void/db';
 import { raw } from 'void/html';
-import type { GuestId } from '../domain/answers';
+import type { GuestId, NamedGuest } from '../domain/answers';
 import { replyFieldsFrom } from '../domain/reply-form';
 import { missingRequired } from '../domain/required';
 import type { Roster } from '../domain/roster';
@@ -13,7 +13,7 @@ import { describeMissing, statusLabels } from './answer-view';
 import { HistoryTable } from './history';
 import { newId } from './ids';
 import { Layout, ScrollTable } from './layout';
-import { ProxyForm, type ProxyGuest, type ProxyValues } from './proxy-form';
+import { ProxyForm, type ProxyValues } from './proxy-form';
 import { RepliesTable } from './replies';
 import { type FormValues, RosterFormView, valuesFromRoster } from './roster-form';
 import { type HistoryEntry, loadGuestReplies, loadHistory, type loadRoster } from './roster-store';
@@ -78,7 +78,7 @@ export async function invitationPage(
   );
 }
 
-export const proxyGuests = ({ guests }: GuestInvitation): ProxyGuest[] =>
+export const proxyGuests = ({ guests }: GuestInvitation): NamedGuest[] =>
   guests.map((g) => ({ id: g.id as GuestId, kind: g.kind, nameJa: g.nameJa }));
 
 /** The proxy form for the answers as they are now. */

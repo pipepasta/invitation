@@ -220,3 +220,175 @@ describe('the answer history', () => {
     ]);
   });
 });
+
+const jst = (day: number) => Date.UTC(2026, 11, day, 3); // 12:00 in Japan on 2026-12-<day>
+
+/** Appends one change set of answers straight into D1, each value given as its stored JSON. */
+async function answerSet(
+  invitationId: string,
+  by: 'guest' | 'admin',
+  at: number,
+  rows: [guestId: string | null, fieldKey: string, json: string][],
+) {
+  const db = app.t.env.DB as D1Database;
+  const changeSetId = newId();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO change_sets (id, invitation_id, kind, actor, actor_email, created_at, notified_at)
+         VALUES (?, ?, 'answers', ?, ?, ?, ?)`,
+      )
+      .bind(changeSetId, invitationId, by, by === 'admin' ? ADMIN_EMAIL : null, at, by === 'guest' ? at : null),
+    ...rows.map(([guestId, fieldKey, json]) =>
+      db
+        .prepare(
+          'INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) VALUES (?, ?, ?, ?, ?)',
+        )
+        .bind(changeSetId, invitationId, guestId, fieldKey, json),
+    ),
+  ]);
+}
+
+const opened = (invitationId: string, at: number) =>
+  (app.t.env.DB as D1Database)
+    .prepare('UPDATE invitations SET opened_at = ? WHERE id = ?')
+    .bind(at, invitationId)
+    .run();
+
+const yes = '"yes"';
+const no = '"no"';
+const tokyo = '{"postalCode":"1000001","address":"東京都千代田区千代田1-1"}';
+const kobe = '{"postalCode":"6500042","address":"兵庫県神戸市中央区波止場町"}';
+
+/**
+ * A couple who both attend, a family whose child attends and one adult declines (with an archived
+ * guest), an invitation without answers, one answered in part (with an attendance that no longer
+ * reads), and an archived invitation.
+ */
+async function seedDataset() {
+  const couple = await invitation(
+    '試験 一郎 様／一子 様',
+    [
+      { name: '試験 一郎', kind: 'adult' },
+      { name: '試験 一子', kind: 'adult' },
+    ],
+    { createdAt: jst(1) },
+  );
+  const [ichiro, ichiko] = couple.guestIds;
+  await opened(couple.id, jst(17));
+  await answerSet(couple.id, 'guest', jst(18), [
+    [ichiro ?? null, 'attendance', yes],
+    [ichiro ?? null, 'allergy', '"えび"'],
+    [ichiko ?? null, 'attendance', yes],
+    [null, 'address', tokyo],
+    [null, 'message', '"ひみつのメッセージ"'],
+  ]);
+
+  const family = await invitation(
+    '試験 二郎 様 ご家族様',
+    [
+      { name: '試験 二郎', kind: 'adult' },
+      { name: '試験 二子', kind: 'adult' },
+      { name: '試験 二太', kind: 'child' },
+      { name: '試験 二美', kind: 'adult', archived: true },
+    ],
+    { createdAt: jst(2) },
+  );
+  const [jiro, jiko, jita, jimi] = family.guestIds;
+  await answerSet(family.id, 'admin', jst(19), [
+    [jiro ?? null, 'attendance', no],
+    // Kept from before he declined; no longer applies.
+    [jiro ?? null, 'allergy', '"かに"'],
+    [jiko ?? null, 'attendance', yes],
+    [jita ?? null, 'attendance', yes],
+    [jita ?? null, 'kidsMeal', '"share"'],
+    [jimi ?? null, 'attendance', yes],
+    [null, 'address', kobe],
+  ]);
+
+  await invitation(
+    '試験 三郎 様',
+    [
+      { name: '試験 三郎', kind: 'adult' },
+      { name: '試験 三太', kind: 'child' },
+    ],
+    { createdAt: jst(3) },
+  );
+
+  const partial = await invitation(
+    '試験 四郎 様',
+    [
+      { name: '試験 四郎', kind: 'adult' },
+      { name: '試験 四太', kind: 'child' },
+      { name: '試験 四子', kind: 'adult' },
+    ],
+    { createdAt: jst(4) },
+  );
+  const [shiro, shita, shiko] = partial.guestIds;
+  await opened(partial.id, jst(19));
+  await answerSet(partial.id, 'admin', jst(20), [
+    [shiro ?? null, 'attendance', yes],
+    [shita ?? null, 'attendance', yes],
+    [shiko ?? null, 'attendance', '"maybe"'],
+  ]);
+
+  const archived = await invitation('試験 五郎 様', [{ name: '試験 五郎', kind: 'adult' }], {
+    createdAt: jst(5),
+    archived: true,
+  });
+  await answerSet(archived.id, 'admin', jst(21), [[archived.guestIds[0] ?? null, 'attendance', yes]]);
+}
+
+describe('the invitation list', () => {
+  it('counts attendance over active invitations and guests, adults and children apart', async () => {
+    await seedDataset();
+
+    const { html } = await app.open('/admin');
+
+    expect(tableRows(html, '出欠の集計')).toEqual([
+      ['大人', '4', '1', '2', '7'],
+      ['子ども', '2', '0', '1', '3'],
+      ['合計', '6', '1', '3', '10'],
+    ]);
+  });
+
+  it('shows when answers last changed, and names the missing answers of an invitation answered in part', async () => {
+    await seedDataset();
+
+    const { html } = await app.open('/admin');
+
+    expect(tableRows(html, '招待一覧')).toEqual([
+      ['試験 一郎 様／一子 様', '2', '回答済み', '2026/12/17 12:00:00', '2026/12/18 12:00:00', '', ''],
+      ['試験 二郎 様 ご家族様', '3', '回答済み', '—', '2026/12/19 12:00:00', '', ''],
+      ['試験 三郎 様', '2', '未開封', '—', '—', '', ''],
+      [
+        '試験 四郎 様',
+        '3',
+        '未記入あり',
+        '2026/12/19 12:00:00',
+        '2026/12/20 12:00:00',
+        '',
+        '試験 四太 様のお食事、試験 四子 様のご出欠、ご住所',
+      ],
+    ]);
+    expect(tableRows(html, '取り消した招待').map((row) => row[0])).toEqual(['試験 五郎 様']);
+    expect(html).toContain('<a href="/admin" aria-current="page">全部</a>');
+  });
+
+  it.each([
+    ['未記入あり', 'partial', ['試験 四郎 様']],
+    ['回答済み', 'complete', ['試験 一郎 様／一子 様', '試験 二郎 様 ご家族様']],
+    ['未開封', 'unopened', ['試験 三郎 様']],
+    ['開封済み・未回答', 'openedNoReply', []],
+  ])('narrows the list to %s by a plain link', async (label, status, addressees) => {
+    await seedDataset();
+    const { html: all } = await app.open('/admin');
+
+    const { html } = await app.open(`/admin?status=${status}`);
+
+    expect(all).toContain(`<a href="/admin?status=${status}">${label}</a>`);
+    expect(html).toContain(`<a href="/admin?status=${status}" aria-current="page">${label}</a>`);
+    expect(tableRows(html, '招待一覧').map((row) => row[0])).toEqual(addressees);
+    expect(tableRows(html, '出欠の集計')[2]).toEqual(['合計', '6', '1', '3', '10']);
+  });
+});

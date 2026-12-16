@@ -4,6 +4,8 @@ export type GuestId = string & { readonly __brand: 'GuestId' };
 export type GuestKind = 'adult' | 'child';
 /** An active (not archived) guest of one invitation. */
 export type Guest = { id: GuestId; kind: GuestKind };
+/** A guest with the name the screens show, without the honorific. */
+export type NamedGuest = Guest & { nameJa: string };
 
 export type Answers = {
   invitation: Map<FieldKey, Value>;

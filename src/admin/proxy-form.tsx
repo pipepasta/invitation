@@ -1,11 +1,9 @@
-import type { Guest, GuestId } from '../domain/answers';
+import type { GuestId, NamedGuest } from '../domain/answers';
 import { type Field, guestFields, invitationFields } from '../domain/fields';
 import { addressInputNames, type FieldError, inputName, type ReplyFields } from '../domain/reply-form';
 import { guestFieldsFor } from '../domain/required';
 import { fieldLabel } from './answer-view';
 import type { Stamp } from './submit';
-
-export type ProxyGuest = Guest & { nameJa: string };
 
 /** The proxy form as drawn: its stamp at the invitation's latest answer event, and the fields as text. */
 export type ProxyValues = { stamp: Stamp; values: ReplyFields; errors: readonly FieldError[] };
@@ -27,7 +25,7 @@ export function ProxyForm({
   proxy,
 }: {
   invitationId: string;
-  guests: readonly ProxyGuest[];
+  guests: readonly NamedGuest[];
   proxy: ProxyValues;
 }) {
   const { stamp, errors } = proxy;
