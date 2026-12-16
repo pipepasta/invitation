@@ -630,6 +630,8 @@ summary:focus-visible {
 }
 .sheet.rsvp {
   width: min(100%, 480px);
+  /* Room for the kingfisher above the card when the page jumps to #rsvp. */
+  scroll-margin-top: 88px;
 }
 .sheet h2 {
   margin: 0;
