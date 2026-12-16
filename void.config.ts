@@ -15,6 +15,11 @@ const targets = {
   },
 };
 
+// Unset means local work (dev server, tests, db generate). A deploy must name its target so the
+// right lock is swapped in; scripts/void.sh does both.
+if (!process.env.RSVP_TARGET && process.argv.includes('deploy')) {
+  throw new Error('Deploy with scripts/void.sh <stg|production> deploy ..., which sets RSVP_TARGET and its lock.');
+}
 const targetName = process.env.RSVP_TARGET ?? 'stg';
 if (!Object.hasOwn(targets, targetName)) {
   throw new Error(`Unknown RSVP_TARGET "${targetName}". Use one of: ${Object.keys(targets).join(', ')}.`);
