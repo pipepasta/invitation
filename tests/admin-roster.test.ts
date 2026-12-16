@@ -1,0 +1,236 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ADMIN_EMAIL, formFields, startAdminApp } from './admin-app';
+
+let app: Awaited<ReturnType<typeof startAdminApp>>;
+beforeAll(async () => {
+  app = await startAdminApp();
+});
+beforeEach(() => app.t.reset());
+afterAll(() => app.t.dispose());
+
+type Event = { entity: string; entity_id: string; before: string | null; after: string };
+
+const events = () => app.query<Event>('SELECT entity, entity_id, before, after FROM roster_events ORDER BY id');
+const changeSetCount = async () => (await app.query<{ n: number }>('SELECT COUNT(*) AS n FROM change_sets'))[0]?.n;
+const invitationIdOf = (location: string | null) => /^\/admin\/invitations\/([0-9A-Z]{26})\?/.exec(location ?? '')?.[1];
+
+/** Fills the new-invitation form with two guests, as drawn by GET. */
+async function newInvitationForm(): Promise<Record<string, string>> {
+  const { form } = await app.open('/admin/invitations/new');
+  return {
+    ...form,
+    addressee_ja: '試験 太郎 様／花子 様',
+    addressee_en: 'Taro & Hanako Shiken',
+    'guests.0.name': '試験 太郎',
+    'guests.0.kind': 'adult',
+    intent: 'add_row',
+  };
+}
+
+/** Creates an invitation with two guests through the forms and returns its id. */
+async function createInvitation() {
+  const added = await app.post('/admin/invitations/new', await newInvitationForm());
+  const form = formFields(await added.text());
+  const response = await app.post('/admin/invitations/new', {
+    ...form,
+    'guests.1.name': '試験 花子',
+    'guests.1.kind': 'child',
+    intent: 'save',
+  });
+  const id = invitationIdOf(response.headers.get('location'));
+  if (!id) throw new Error(`Create failed: ${response.status} ${await response.text()}`);
+  return id;
+}
+
+describe('access', () => {
+  it.each(['/admin', '/admin/invitations/new'])('refuses %s without an Access token', async (path) => {
+    expect((await app.request(path, {}, { signedIn: false })).status).toBe(403);
+  });
+
+  it('refuses a form posted from another origin', async () => {
+    const response = await app.post('/admin/invitations/new', await newInvitationForm(), {
+      origin: 'https://attacker.example.net',
+    });
+
+    expect(response.status).toBe(403);
+    expect(await changeSetCount()).toBe(0);
+  });
+});
+
+describe('creating an invitation', () => {
+  it('adds an empty row without saving, keeping what was typed and the hidden ids', async () => {
+    const sent = await newInvitationForm();
+    const response = await app.post('/admin/invitations/new', sent);
+    const form = formFields(await response.text());
+
+    expect(response.status).toBe(200);
+    expect(form).toMatchObject({
+      change_set_id: sent.change_set_id,
+      base_event_id: '0',
+      invitation_id: sent.invitation_id,
+      addressee_ja: '試験 太郎 様／花子 様',
+      'guests.0.name': '試験 太郎',
+      'guests.1.name': '',
+    });
+    expect(await changeSetCount()).toBe(0);
+  });
+
+  it('writes one change set by the signed-in admin and an event without a before per row', async () => {
+    const id = await createInvitation();
+
+    const sets = await app.query('SELECT invitation_id, kind, actor, actor_email FROM change_sets');
+    expect(sets).toEqual([{ invitation_id: id, kind: 'roster', actor: 'admin', actor_email: ADMIN_EMAIL }]);
+    const written = await events();
+    expect(written.map((e) => [e.entity, e.before])).toEqual([
+      ['invitation', null],
+      ['guest', null],
+      ['guest', null],
+    ]);
+    expect(written.map((e) => JSON.parse(e.after).nameJa ?? JSON.parse(e.after).addresseeJa)).toEqual([
+      '試験 太郎 様／花子 様',
+      '試験 太郎',
+      '試験 花子',
+    ]);
+    const guests = await app.query('SELECT name_ja, kind, position FROM guests ORDER BY position');
+    expect(guests).toEqual([
+      { name_ja: '試験 太郎', kind: 'adult', position: 1 },
+      { name_ja: '試験 花子', kind: 'child', position: 2 },
+    ]);
+  });
+
+  it('says what it saved on the invitation page it redirects to', async () => {
+    const id = await createInvitation();
+    const { html } = await app.open(`/admin/invitations/${id}?done=created`);
+
+    expect(html).toContain('作成しました：試験 太郎 様／花子 様');
+  });
+
+  it('applies the same create form once when it is sent twice at the same time', async () => {
+    const added = await app.post('/admin/invitations/new', await newInvitationForm());
+    const form = { ...formFields(await added.text()), intent: 'save' };
+
+    const responses = await Promise.all([
+      app.post('/admin/invitations/new', form),
+      app.post('/admin/invitations/new', form),
+    ]);
+
+    expect(responses.map((r) => r.status)).toEqual([303, 303]);
+    expect(responses[0]?.headers.get('location')).toBe(responses[1]?.headers.get('location'));
+    expect(await changeSetCount()).toBe(1);
+    expect(await app.query('SELECT id FROM invitations')).toHaveLength(1);
+  });
+
+  it('asks for the addressees and a guest', async () => {
+    const { form } = await app.open('/admin/invitations/new');
+    const response = await app.post('/admin/invitations/new', { ...form, intent: 'save' });
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(html).toContain('宛名（漢字）を入れてください');
+    expect(await changeSetCount()).toBe(0);
+  });
+});
+
+describe('editing an invitation', () => {
+  it('writes one event with the row before and after when one field changes', async () => {
+    const id = await createInvitation();
+    const { form } = await app.open(`/admin/invitations/${id}`);
+
+    const response = await app.post(`/admin/invitations/${id}`, {
+      ...form,
+      addressee_en: 'Mr. & Mrs. Shiken',
+      intent: 'save',
+    });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/admin/invitations/${id}?done=saved`);
+    const [event, ...rest] = (await events()).slice(3);
+    expect(rest).toEqual([]);
+    expect(event?.entity).toBe('invitation');
+    expect(JSON.parse(event?.before ?? 'null').addresseeEn).toBe('Taro & Hanako Shiken');
+    expect(JSON.parse(event?.after ?? 'null').addresseeEn).toBe('Mr. & Mrs. Shiken');
+    const { html } = await app.open(`/admin/invitations/${id}`);
+    expect(html).toContain('宛名（英字）：Taro &amp; Hanako Shiken → Mr. &amp; Mrs. Shiken');
+    expect(html).toContain(ADMIN_EMAIL);
+  });
+
+  it('writes nothing when nothing changed', async () => {
+    const id = await createInvitation();
+    const { form } = await app.open(`/admin/invitations/${id}`);
+
+    const response = await app.post(`/admin/invitations/${id}`, { ...form, intent: 'save' });
+
+    expect(response.headers.get('location')).toBe(`/admin/invitations/${id}?done=unchanged`);
+    expect(await changeSetCount()).toBe(1);
+  });
+
+  it('adds a guest from the empty row and changes another in one save', async () => {
+    const id = await createInvitation();
+    const { form } = await app.open(`/admin/invitations/${id}`);
+
+    await app.post(`/admin/invitations/${id}`, {
+      ...form,
+      'guests.1.kind': 'adult',
+      'guests.2.name': '試験 次郎',
+      'guests.2.kind': 'child',
+      intent: 'save',
+    });
+
+    expect(await changeSetCount()).toBe(2);
+    expect((await events()).slice(3).map((e) => [e.entity, e.before === null])).toEqual([
+      ['guest', false],
+      ['guest', true],
+    ]);
+    const guests = await app.query('SELECT name_ja, kind, position FROM guests ORDER BY position');
+    expect(guests).toEqual([
+      { name_ja: '試験 太郎', kind: 'adult', position: 1 },
+      { name_ja: '試験 花子', kind: 'adult', position: 2 },
+      { name_ja: '試験 次郎', kind: 'child', position: 3 },
+    ]);
+  });
+
+  it('applies the same edit form once when it is sent twice at the same time', async () => {
+    const id = await createInvitation();
+    const { form } = await app.open(`/admin/invitations/${id}`);
+    const edited = { ...form, memo: '電話で確認', intent: 'save' };
+
+    const responses = await Promise.all([
+      app.post(`/admin/invitations/${id}`, edited),
+      app.post(`/admin/invitations/${id}`, edited),
+    ]);
+
+    expect(responses.map((r) => [r.status, r.headers.get('location')])).toEqual([
+      [303, `/admin/invitations/${id}?done=saved`],
+      [303, `/admin/invitations/${id}?done=saved`],
+    ]);
+    expect(await changeSetCount()).toBe(2);
+    expect(await events()).toHaveLength(4);
+  });
+
+  it('refuses a form drawn before someone else saved, and writes nothing from it', async () => {
+    const id = await createInvitation();
+    const { form: older } = await app.open(`/admin/invitations/${id}`);
+    const { form: newer } = await app.open(`/admin/invitations/${id}`);
+    await app.post(`/admin/invitations/${id}`, { ...newer, memo: '先に保存', intent: 'save' });
+
+    const response = await app.post(`/admin/invitations/${id}`, { ...older, memo: 'あとから保存', intent: 'save' });
+    const html = await response.text();
+
+    expect(response.status).toBe(409);
+    expect(html).toContain('ほかの場所で更新されました。内容を確かめてからもう一度送ってください');
+    expect(html).toContain('先に保存');
+    expect(await changeSetCount()).toBe(2);
+    expect(await app.query('SELECT memo FROM invitations')).toEqual([{ memo: '先に保存' }]);
+  });
+
+  it('will not empty an existing guest name', async () => {
+    const id = await createInvitation();
+    const { form } = await app.open(`/admin/invitations/${id}`);
+
+    const response = await app.post(`/admin/invitations/${id}`, { ...form, 'guests.0.name': '', intent: 'save' });
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('ゲスト1の名前を入れてください');
+    expect(await changeSetCount()).toBe(1);
+  });
+});

@@ -1,0 +1,68 @@
+import { changeSets } from '@schema';
+import type { CloudContext } from 'void';
+import { db, eq } from 'void/db';
+import { z } from 'zod';
+import type { RosterChange } from '../domain/roster';
+import { applyRosterChange } from './roster-store';
+
+export const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+
+/** The hidden fields every roster form carries: its own change set id and the roster event it was drawn at. */
+export type Stamp = { changeSetId: string; baseEventId: number };
+
+const stampSchema = z.object({
+  change_set_id: z.string().regex(ULID),
+  base_event_id: z.coerce.number().int().min(0),
+});
+
+export function readStamp(body: Record<string, unknown>): Stamp | null {
+  const parsed = stampSchema.safeParse(body);
+  return parsed.success ? { changeSetId: parsed.data.change_set_id, baseEventId: parsed.data.base_event_id } : null;
+}
+
+/** What a save did, keyed for the URL. The invitation page turns the key into a sentence. */
+export const doneMessages = {
+  created: '作成しました',
+  saved: '保存しました',
+  unchanged: '変更はありませんでした',
+  regenerated: 'URLを作り直しました',
+  archived: '招待を取り消しました',
+  restored: '招待を元に戻しました',
+  guestArchived: 'ゲストを取り消しました',
+  guestRestored: 'ゲストを元に戻しました',
+} as const;
+export type Done = keyof typeof doneMessages;
+
+export function doneMessage(key: string | undefined): string | undefined {
+  return key !== undefined && Object.hasOwn(doneMessages, key) ? doneMessages[key as Done] : undefined;
+}
+
+export const STALE_MESSAGE = 'ほかの場所で更新されました。内容を確かめてからもう一度送ってください';
+
+/**
+ * Saves the planned changes and answers with a 303 to the invitation page, for a new save and for
+ * a repeat of one alike. Returns 'stale' when the form was drawn before someone else's save, for
+ * the caller to draw the form again.
+ */
+export async function saveRoster(
+  c: CloudContext,
+  input: { invitationId: string; stamp: Stamp; changes: RosterChange[]; done: Done; now: Date },
+): Promise<Response | 'stale'> {
+  const { invitationId, stamp, changes, now } = input;
+  let outcome: 'applied' | 'duplicate' | 'stale' | 'unchanged';
+  if (changes.length === 0) {
+    const [saved] = await db.select().from(changeSets).where(eq(changeSets.id, stamp.changeSetId));
+    outcome = saved ? 'duplicate' : 'unchanged';
+  } else {
+    outcome = await applyRosterChange(db, {
+      ...stamp,
+      invitationId,
+      actorEmail: c.get('adminEmail'),
+      changes: changes as [RosterChange, ...RosterChange[]],
+      now,
+    });
+  }
+  if (outcome === 'stale') return 'stale';
+  const done = outcome === 'unchanged' ? 'unchanged' : input.done;
+  return c.redirect(`/admin/invitations/${invitationId}?done=${done}`, 303);
+}
