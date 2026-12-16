@@ -29,7 +29,7 @@ function run(command: string, args: string[], env: Record<string, string>) {
 const viteBuild = (env: Record<string, string>, ...args: string[]) =>
   run(process.execPath, [viteBin, 'build', ...args], env);
 const checkClientPii = (dir: string) =>
-  run(process.execPath, ['scripts/check-client-pii.mjs', dir], { INVITATION_CONTENT: exampleEnv.INVITATION_CONTENT });
+  run(process.execPath, ['scripts/check-pii.mjs', dir], { INVITATION_CONTENT: exampleEnv.INVITATION_CONTENT });
 
 describe('build', { timeout: 120_000 }, () => {
   it.each([
@@ -94,7 +94,7 @@ describe('build', { timeout: 120_000 }, () => {
     const { status, output } = run(npm, ['run', 'build'], exampleEnv);
 
     expect(status, output).toBe(0);
-    expect(output).toContain('check-client-pii: no names from content.example.yaml');
+    expect(output).toContain('client files clean; names from content.example.yaml');
   });
 
   const { couple } = parse(readFileSync(join(root, exampleEnv.INVITATION_CONTENT), 'utf8'));
