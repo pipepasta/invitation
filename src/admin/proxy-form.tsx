@@ -85,7 +85,9 @@ function ProxyInput({
 }: ProxyValues & { field: Field; guestId: GuestId | null; label: string; hint?: string }) {
   const name = inputName(guestId, field.key);
   const invalid = errors.some((e) => e.guestId === guestId && e.fieldKey === field.key) ? 'true' : undefined;
-  const note = hint && <small>{hint}</small>;
+  // The hint stays outside the label so the field's name is the label alone; aria-describedby ties it back.
+  const hintId = hint ? `${name}-hint` : undefined;
+  const note = hint && <small id={hintId}>{hint}</small>;
   const input = field.input;
   switch (input.kind) {
     case 'attendance':
@@ -107,19 +109,29 @@ function ProxyInput({
     }
     case 'text':
       return input.multiline ? (
-        <label>
-          {label}
+        <>
+          <label>
+            {label}
+            <textarea name={name} maxlength={input.maxLength} aria-invalid={invalid} aria-describedby={hintId}>
+              {values[name] ?? ''}
+            </textarea>
+          </label>
           {note}
-          <textarea name={name} maxlength={input.maxLength} aria-invalid={invalid}>
-            {values[name] ?? ''}
-          </textarea>
-        </label>
+        </>
       ) : (
-        <label>
-          {label}
+        <>
+          <label>
+            {label}
+            <input
+              name={name}
+              value={values[name] ?? ''}
+              maxlength={input.maxLength}
+              aria-invalid={invalid}
+              aria-describedby={hintId}
+            />
+          </label>
           {note}
-          <input name={name} value={values[name] ?? ''} maxlength={input.maxLength} aria-invalid={invalid} />
-        </label>
+        </>
       );
     case 'address': {
       const names = addressInputNames(name);
