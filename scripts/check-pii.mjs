@@ -31,7 +31,12 @@ function contentFile() {
   const line = readFileSync('.env', 'utf8')
     .split('\n')
     .find((l) => l.startsWith('INVITATION_CONTENT='));
-  return line?.slice('INVITATION_CONTENT='.length).trim().replace(/^["']|["']$/g, '') || undefined;
+  return (
+    line
+      ?.slice('INVITATION_CONTENT='.length)
+      .trim()
+      .replace(/^["']|["']$/g, '') || undefined
+  );
 }
 
 function namePatterns(file) {
@@ -54,7 +59,9 @@ function namePatterns(file) {
 /** [path, text] for each file to check. Staged files are read from the index, as they will be committed. */
 function filesToCheck() {
   if (staged) {
-    const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { encoding: 'utf8' });
+    const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], {
+      encoding: 'utf8',
+    });
     return out
       .split('\0')
       .filter(Boolean)

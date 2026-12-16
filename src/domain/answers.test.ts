@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  answersFromRows,
-  changedAnswers,
   type AnswerRow,
   type Answers,
+  answersFromRows,
+  changedAnswers,
   type Guest,
   type GuestId,
   type Submission,
@@ -87,7 +87,15 @@ describe('changedAnswers', () => {
   const home = { postalCode: '1000001', address: '東京都千代田区千代田1-1' };
   const current: Answers = {
     invitation: new Map<FieldKey, Value>([['address', home]]),
-    guests: new Map([[adult.id, new Map<FieldKey, Value>([['attendance', 'yes'], ['allergy', 'えび']])]]),
+    guests: new Map([
+      [
+        adult.id,
+        new Map<FieldKey, Value>([
+          ['attendance', 'yes'],
+          ['allergy', 'えび'],
+        ]),
+      ],
+    ]),
   };
   const submission = (
     guestValues: [FieldKey, Value | null][],
@@ -99,14 +107,29 @@ describe('changedAnswers', () => {
 
   it('returns nothing when every submitted value is unchanged', () => {
     expect(
-      changedAnswers(current, submission([['attendance', 'yes'], ['allergy', 'えび']], [['address', { ...home }]])),
+      changedAnswers(
+        current,
+        submission(
+          [
+            ['attendance', 'yes'],
+            ['allergy', 'えび'],
+          ],
+          [['address', { ...home }]],
+        ),
+      ),
     ).toEqual([]);
   });
 
   it('returns only the keys whose value changed', () => {
-    expect(changedAnswers(current, submission([['attendance', 'yes'], ['allergy', 'かに']]))).toEqual([
-      { guestId: adult.id, fieldKey: 'allergy', value: 'かに' },
-    ]);
+    expect(
+      changedAnswers(
+        current,
+        submission([
+          ['attendance', 'yes'],
+          ['allergy', 'かに'],
+        ]),
+      ),
+    ).toEqual([{ guestId: adult.id, fieldKey: 'allergy', value: 'かに' }]);
   });
 
   it('returns a clear as a null value', () => {
@@ -116,9 +139,18 @@ describe('changedAnswers', () => {
   });
 
   it('returns new answers and ignores clears of values that were never there', () => {
-    expect(changedAnswers(current, submission([], [['message', 'おめでとう'], ['address', home]]))).toEqual([
-      { guestId: null, fieldKey: 'message', value: 'おめでとう' },
-    ]);
+    expect(
+      changedAnswers(
+        current,
+        submission(
+          [],
+          [
+            ['message', 'おめでとう'],
+            ['address', home],
+          ],
+        ),
+      ),
+    ).toEqual([{ guestId: null, fieldKey: 'message', value: 'おめでとう' }]);
     expect(changedAnswers(current, submission([], [['message', null]]))).toEqual([]);
   });
 

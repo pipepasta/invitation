@@ -1,5 +1,5 @@
-import { defineHandler } from 'void';
 import { deadline } from 'virtual:invitation-content';
+import { defineHandler } from 'void';
 
 export const GET = defineHandler((c) =>
   c.html(

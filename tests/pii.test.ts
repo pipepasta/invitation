@@ -54,14 +54,17 @@ describe('check-pii --staged', () => {
     expect(output).toContain(`src/a.ts: email address ${realLookingAddress}`);
   });
 
-  it.each(['.env', '.env.production', '.remember/rsvp/notes.md', 'docs/.remember/x.md'])('refuses to commit %s', (path) => {
-    const dir = repoWithStaged({ [path]: 'nothing private in here' });
+  it.each(['.env', '.env.production', '.remember/rsvp/notes.md', 'docs/.remember/x.md'])(
+    'refuses to commit %s',
+    (path) => {
+      const dir = repoWithStaged({ [path]: 'nothing private in here' });
 
-    const { status, output } = checkStaged(dir);
+      const { status, output } = checkStaged(dir);
 
-    expect(status).not.toBe(0);
-    expect(output).toContain(`${path}: this file never belongs in git`);
-  });
+      expect(status).not.toBe(0);
+      expect(output).toContain(`${path}: this file never belongs in git`);
+    },
+  );
 
   it("refuses the couple's names from the content file", () => {
     const dir = repoWithStaged({ 'README.md': `# ${couple.groom.ja}` });

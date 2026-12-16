@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { invitationConfigSchema, type Content } from './schema';
+import { type Content, invitationConfigSchema } from './schema';
 
 const example: Content = parse(readFileSync(new URL('../../content.example.yaml', import.meta.url), 'utf8'));
 

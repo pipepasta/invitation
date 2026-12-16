@@ -11,8 +11,7 @@ function answersOf(
   guests: Record<string, Partial<Record<FieldKey, Value>>>,
   invitation: Partial<Record<FieldKey, Value>> = {},
 ): Answers {
-  const toMap = (values: Partial<Record<FieldKey, Value>>) =>
-    new Map(Object.entries(values) as [FieldKey, Value][]);
+  const toMap = (values: Partial<Record<FieldKey, Value>>) => new Map(Object.entries(values) as [FieldKey, Value][]);
   return {
     invitation: toMap(invitation),
     guests: new Map(Object.entries(guests).map(([id, values]) => [id as GuestId, toMap(values)])),
@@ -47,7 +46,10 @@ describe('missingRequired', () => {
       { guestId: child.id, fieldKey: 'attendance' },
     ]);
     expect(
-      missingRequired([adult, child], answersOf({ [adult.id]: { attendance: 'no' }, [child.id]: { attendance: 'no' } })),
+      missingRequired(
+        [adult, child],
+        answersOf({ [adult.id]: { attendance: 'no' }, [child.id]: { attendance: 'no' } }),
+      ),
     ).toEqual([]);
   });
 

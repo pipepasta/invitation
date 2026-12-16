@@ -44,7 +44,11 @@ describe('build', { timeout: 120_000 }, () => {
   });
 
   it('fails when client code imports the content module', () => {
-    const { status, output } = viteBuild(exampleEnv, '--config', 'tests/fixtures/client-imports-content.vite.config.ts');
+    const { status, output } = viteBuild(
+      exampleEnv,
+      '--config',
+      'tests/fixtures/client-imports-content.vite.config.ts',
+    );
 
     expect(status, output).not.toBe(0);
     expect(output).toContain('virtual:invitation-content holds private content');
@@ -74,10 +78,11 @@ describe('build', { timeout: 120_000 }, () => {
     });
     const get = (path: string) => fetch(`http://localhost:${port}${path}`);
     try {
-      for (let i = 0; i < 100; i++) {
-        if (await get('/').then(() => true, () => false)) break;
-        await new Promise((r) => setTimeout(r, 100));
-      }
+      const isUp = () =>
+        get('/')
+          .then((res) => res.ok)
+          .catch(() => false);
+      for (let i = 0; i < 100 && !(await isUp()); i++) await new Promise((r) => setTimeout(r, 100));
       const [asset] = readdirSync(join(root, '.cloudflare/output/v1/workers/default/assets/assets'));
 
       for (const path of ['/', '/nope', '/admin']) {
@@ -120,4 +125,3 @@ describe('build', { timeout: 120_000 }, () => {
     expect(output).not.toContain('clean.js');
   });
 });
-

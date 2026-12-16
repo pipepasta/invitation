@@ -1,11 +1,11 @@
 import type { Answers, Guest, GuestId } from './answers';
 import {
-  guestFields,
-  invitationFields,
   type FieldKey,
   type GuestField,
   type GuestTarget,
+  guestFields,
   type InvitationRequired,
+  invitationFields,
 } from './fields';
 
 export type MissingAnswer = { guestId: GuestId | null; fieldKey: FieldKey };

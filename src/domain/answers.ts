@@ -1,4 +1,4 @@
-import { findField, parseValue, type FieldKey, type Value } from './fields';
+import { type FieldKey, findField, parseValue, type Value } from './fields';
 
 export type GuestId = string & { readonly __brand: 'GuestId' };
 export type GuestKind = 'adult' | 'child';

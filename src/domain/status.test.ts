@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersFromRows, type AnswerRow, type Guest, type GuestId } from './answers';
+import { type AnswerRow, answersFromRows, type Guest, type GuestId } from './answers';
 import { missingRequired } from './required';
 import { invitationStatus } from './status';
 
@@ -36,7 +36,12 @@ describe('invitationStatus', () => {
   });
 
   it('is partial when answers exist but a required field is empty', () => {
-    expect(statusOf(opened, allAnswered.filter((r) => r.fieldKey !== 'kidsMeal'))).toBe('partial');
+    expect(
+      statusOf(
+        opened,
+        allAnswered.filter((r) => r.fieldKey !== 'kidsMeal'),
+      ),
+    ).toBe('partial');
   });
 
   it('is complete when every required field is answered', () => {
