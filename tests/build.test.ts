@@ -73,9 +73,9 @@ describe('build', { timeout: 120_000 }, () => {
   it('puts the seal from the content file in the client assets under a hashed name', () => {
     expect(viteBuild(exampleEnv).status).toBe(0);
 
-    const seals = filesIn(clientAssets).filter((f) => /\/assets\/seal-[0-9a-f]{10}\.svg$/.test(f));
+    const seals = filesIn(clientAssets).filter((f) => /\/assets\/seal-[0-9a-f]{10}\.webp$/.test(f));
     expect(seals).toHaveLength(1);
-    expect(readFileSync(seals[0] ?? '')).toEqual(readFileSync(join(root, 'content.example.seal.svg')));
+    expect(readFileSync(seals[0] ?? '')).toEqual(readFileSync(join(root, 'content.example.seal.webp')));
   });
 
   it('emits every image the pages point at, under the names the server writes', () => {

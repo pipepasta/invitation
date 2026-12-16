@@ -82,7 +82,7 @@ describe('the guest page', () => {
     expect(attr(html, /<meta property="og:title" content="([^"]*)"/)).toBe('試験 太郎 様へ　結婚式のご案内');
     expect(attr(html, /<meta property="og:image" content="([^"]*)"/)).toBe('https://invite.example.com/og.jpg');
     expect(html).toMatch(/<p class="to"><span class="foil">Taro Shiken<\/span><small>試験 太郎 様<\/small><\/p>/);
-    expect(attr(html, /<span class="seal"><img src="([^"]*)"/)).toMatch(/^\/assets\/seal-[0-9a-f]{10}\.svg$/);
+    expect(attr(html, /<span class="seal"><img src="([^"]*)"/)).toMatch(/^\/assets\/seal-[0-9a-f]{10}\.webp$/);
   });
 
   it('records and remembers the open, except in a preview from the admin screen', async () => {
