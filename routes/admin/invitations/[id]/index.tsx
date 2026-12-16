@@ -9,7 +9,14 @@ import {
   withNewRow,
 } from '../../../../src/admin/roster-form';
 import { loadHistory, loadRoster } from '../../../../src/admin/roster-store';
-import { doneMessage, readStamp, STALE_MESSAGE, saveRoster } from '../../../../src/admin/submit';
+import {
+  doneMessage,
+  readStamp,
+  redirectDone,
+  STALE_MESSAGE,
+  saveRoster,
+  settleOldForm,
+} from '../../../../src/admin/submit';
 import { planRosterChange } from '../../../../src/domain/roster';
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadRoster>>>;
@@ -52,6 +59,10 @@ export const POST = defineHandler(async (c) => {
   if (!stamp) return c.text('フォームが壊れています。招待の画面を開き直してください。', 400);
   const values = readFormValues(body, stamp);
   if (body.intent === 'add_row') return page(c, loaded, { values: withNewRow(values) });
+  // Settled before parsing: rows of an old form may no longer read the same against the roster now.
+  const old = await settleOldForm(stamp, loaded.baseEventId);
+  if (old === 'duplicate') return redirectDone(c, invitation.id, 'saved');
+  if (old === 'stale') return page(c, loaded, { alert: STALE_MESSAGE }, 409);
 
   const activeIds = new Set(guests.filter((g) => g.archivedAt === null).map((g) => g.id));
   const parsed = parseRosterForm(values, activeIds);

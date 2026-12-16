@@ -207,6 +207,18 @@ describe('editing an invitation', () => {
     expect(await events()).toHaveLength(4);
   });
 
+  it('treats the same form sent again after its save as a repeat, even with other values', async () => {
+    const id = await createInvitation();
+    const { form } = await app.open(`/admin/invitations/${id}`);
+    await app.post(`/admin/invitations/${id}`, { ...form, 'guests.2.name': '試験 次郎', intent: 'save' });
+
+    const response = await app.post(`/admin/invitations/${id}`, { ...form, memo: '二度目', intent: 'save' });
+
+    expect(response.headers.get('location')).toBe(`/admin/invitations/${id}?done=saved`);
+    expect(await changeSetCount()).toBe(2);
+    expect(await app.query('SELECT memo FROM invitations')).toEqual([{ memo: null }]);
+  });
+
   it('refuses a form drawn before someone else saved, and writes nothing from it', async () => {
     const id = await createInvitation();
     const { form: older } = await app.open(`/admin/invitations/${id}`);

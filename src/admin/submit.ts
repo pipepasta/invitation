@@ -39,6 +39,24 @@ export function doneMessage(key: string | undefined): string | undefined {
 
 export const STALE_MESSAGE = 'ほかの場所で更新されました。内容を確かめてからもう一度送ってください';
 
+async function changeSetSaved(id: string): Promise<boolean> {
+  const [saved] = await db.select({ id: changeSets.id }).from(changeSets).where(eq(changeSets.id, id));
+  return saved !== undefined;
+}
+
+/**
+ * Settles a form drawn before the invitation's latest roster event without reading the rest of it:
+ * a repeat of a save that went in, or stale. Null when the form is current.
+ */
+export async function settleOldForm(stamp: Stamp, currentBaseEventId: number): Promise<'duplicate' | 'stale' | null> {
+  if (stamp.baseEventId === currentBaseEventId) return null;
+  return (await changeSetSaved(stamp.changeSetId)) ? 'duplicate' : 'stale';
+}
+
+export function redirectDone(c: CloudContext, invitationId: string, done: Done): Response {
+  return c.redirect(`/admin/invitations/${invitationId}?done=${done}`, 303);
+}
+
 /**
  * Saves the planned changes and answers with a 303 to the invitation page, for a new save and for
  * a repeat of one alike. Returns 'stale' when the form was drawn before someone else's save, for
@@ -51,8 +69,7 @@ export async function saveRoster(
   const { invitationId, stamp, changes, now } = input;
   let outcome: 'applied' | 'duplicate' | 'stale' | 'unchanged';
   if (changes.length === 0) {
-    const [saved] = await db.select().from(changeSets).where(eq(changeSets.id, stamp.changeSetId));
-    outcome = saved ? 'duplicate' : 'unchanged';
+    outcome = (await changeSetSaved(stamp.changeSetId)) ? 'duplicate' : 'unchanged';
   } else {
     outcome = await applyRosterChange(db, {
       ...stamp,
@@ -63,6 +80,5 @@ export async function saveRoster(
     });
   }
   if (outcome === 'stale') return 'stale';
-  const done = outcome === 'unchanged' ? 'unchanged' : input.done;
-  return c.redirect(`/admin/invitations/${invitationId}?done=${done}`, 303);
+  return redirectDone(c, invitationId, outcome === 'unchanged' ? 'unchanged' : input.done);
 }
