@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -76,6 +76,21 @@ describe('build', { timeout: 120_000 }, () => {
     const seals = filesIn(clientAssets).filter((f) => /\/assets\/seal-[0-9a-f]{10}\.svg$/.test(f));
     expect(seals).toHaveLength(1);
     expect(readFileSync(seals[0] ?? '')).toEqual(readFileSync(join(root, 'content.example.seal.svg')));
+  });
+
+  it('emits every image the pages point at, under the names the server writes', () => {
+    expect(viteBuild(exampleEnv).status).toBe(0);
+    const server = filesIn(workerBundle)
+      .filter((f) => /\.m?js$/.test(f))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    const emitted = new Set(filesIn(join(clientAssets, 'assets')).map((f) => basename(f)));
+
+    const referenced = new Set([...server.matchAll(/\/assets\/([\w-]+\.(?:webp|jpg|svg))/g)].map((m) => m[1]));
+
+    expect([...referenced].filter((name) => name?.startsWith('seal-'))).toHaveLength(1);
+    expect(referenced.size).toBeGreaterThanOrEqual(19);
+    expect([...referenced].filter((name) => !emitted.has(name ?? ''))).toEqual([]);
   });
 
   it('keeps the content out of client code', () => {

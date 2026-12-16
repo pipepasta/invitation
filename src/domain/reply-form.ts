@@ -1,4 +1,4 @@
-import type { Guest, GuestId, Submission } from './answers';
+import type { Answers, Guest, GuestId, Submission } from './answers';
 import { ADDRESS_MAX_LENGTH, type Field, type FieldKey, invitationFields, type Value } from './fields';
 import { guestFieldsFor, isRequired } from './required';
 
@@ -22,6 +22,33 @@ export function addressInputNames(name: string): { postalCode: string; address: 
 /** Reads a postal code typed as 650-0042, ６５０－００４２ or 〒6500042 as seven ASCII digits. */
 export function normalizePostalCode(text: string): string {
   return text.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/[\s〒\-‐－ー−]/g, '');
+}
+
+/** 6500042 as 650-0042. */
+export function formatPostalCode(digits: string): string {
+  return /^\d{7}$/.test(digits) ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
+}
+
+/**
+ * The reply card filled in with the answers, as a browser would post it back. Answers to fields
+ * that do not apply now stay in, so they come back if the guest's attendance changes again.
+ */
+export function replyFieldsFrom(guests: readonly Guest[], answers: Answers): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const put = (name: string, value: Value) => {
+    if (typeof value === 'string') {
+      fields[name] = value;
+      return;
+    }
+    const names = addressInputNames(name);
+    fields[names.postalCode] = formatPostalCode(value.postalCode);
+    fields[names.address] = value.address;
+  };
+  for (const guest of guests) {
+    for (const [key, value] of answers.guests.get(guest.id) ?? []) put(inputName(guest.id, key), value);
+  }
+  for (const [key, value] of answers.invitation) put(inputName(null, key), value);
+  return fields;
 }
 
 type Read = (name: string) => string;

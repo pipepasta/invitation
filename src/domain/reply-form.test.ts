@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Guest, GuestId } from './answers';
+import { type Answers, changedAnswers, type Guest, type GuestId } from './answers';
 import { findField, parseValue } from './fields';
-import { normalizePostalCode, parseReply } from './reply-form';
+import { normalizePostalCode, parseReply, replyFieldsFrom } from './reply-form';
 
 const adult: Guest = { id: 'adult' as GuestId, kind: 'adult' };
 const partner: Guest = { id: 'partner' as GuestId, kind: 'adult' };
@@ -140,6 +140,38 @@ describe('parseReply', () => {
       const field = findField(key);
       expect(field && parseValue(field, JSON.stringify(value)), key).toEqual(value);
     }
+  });
+});
+
+describe('replyFieldsFrom', () => {
+  it('fills the card so that sending it unchanged changes nothing', () => {
+    const answers: Answers = {
+      guests: new Map([
+        [
+          adult.id,
+          new Map<string, string>([
+            ['attendance', 'yes'],
+            ['allergy', 'えび'],
+          ]),
+        ],
+        [
+          child.id,
+          new Map<string, string>([
+            ['attendance', 'yes'],
+            ['kidsMeal', 'kids'],
+          ]),
+        ],
+      ]),
+      invitation: new Map<string, unknown>([
+        ['address', { postalCode: '1000001', address: '東京都千代田区千代田1-1' }],
+        ['message', 'おめでとう'],
+      ]),
+    } as Answers;
+
+    const fields = replyFieldsFrom([adult, child], answers);
+
+    expect(fields['address.postalCode']).toBe('100-0001');
+    expect(changedAnswers(answers, ok(fields, [adult, child]))).toEqual([]);
   });
 });
 
