@@ -7,7 +7,8 @@ import { missingRequired } from '../domain/required';
 import type { Roster } from '../domain/roster';
 import { invitationStatus } from '../domain/status';
 import type { NotifyRecord } from '../notify/state';
-import { type GuestInvitation, loadById } from '../store/answer-store';
+import { type AnswerHistoryEntry, type GuestInvitation, loadAnswerHistory, loadById } from '../store/answer-store';
+import { AnswerHistoryTable } from './answer-history';
 import { describeMissing, statusLabels } from './answer-view';
 import { HistoryTable } from './history';
 import { newId } from './ids';
@@ -50,10 +51,11 @@ export async function invitationPage(
   status: 200 | 400 | 409 = 200,
 ) {
   const id = roster.invitation.id;
-  const [history, replies, current] = await Promise.all([
+  const [history, replies, current, answerHistory] = await Promise.all([
     loadHistory(db, id),
     loadGuestReplies(db, id),
     loadById(db, id),
+    loadAnswerHistory(db, id),
   ]);
   if (!current) return c.notFound();
   return c.html(
@@ -65,6 +67,7 @@ export async function invitationPage(
       current={current}
       proxy={props.proxy ?? proxyValues(current)}
       history={history}
+      answerHistory={answerHistory}
       replies={replies}
       now={new Date()}
       notice={props.notice}
@@ -110,6 +113,7 @@ export function InvitationPage({
   current,
   proxy,
   history,
+  answerHistory,
   replies,
   now,
   notice,
@@ -124,6 +128,7 @@ export function InvitationPage({
   current: GuestInvitation;
   proxy: ProxyValues;
   history: HistoryEntry[];
+  answerHistory: AnswerHistoryEntry[];
   replies: NotifyRecord[];
   now: Date;
   notice?: string;
@@ -225,6 +230,11 @@ export function InvitationPage({
       <section>
         <h2>ゲストの返信と通知</h2>
         <RepliesTable replies={replies} now={now} />
+      </section>
+
+      <section>
+        <h2>回答の変更履歴</h2>
+        <AnswerHistoryTable entries={answerHistory} guests={roster.guests} />
       </section>
 
       <section>

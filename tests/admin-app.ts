@@ -77,7 +77,8 @@ export async function startAdminApp() {
   return { t, request, post, open, query, settle };
 }
 
-const decode = (s: string) =>
+/** Reads back the text of an attribute or element as the page escaped it. */
+export const decode = (s: string) =>
   s
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")

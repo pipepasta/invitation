@@ -1,5 +1,5 @@
 import { answerEvents, changeSets, guests, invitations } from '@schema';
-import { and, type db as appDb, asc, eq, isNull, type SQL, type SQLWrapper, sql } from 'void/db';
+import { and, type db as appDb, asc, desc, eq, isNull, type SQL, type SQLWrapper, sql } from 'void/db';
 import { type AnswerChange, type Answers, answersFromRows, type GuestId } from '../domain/answers';
 import type { GuestRow, InvitationRow } from '../domain/roster';
 import { type Actor, guardedChangeSet } from './change-set';
@@ -133,3 +133,23 @@ export async function applyAnswerChange(
     throw error;
   }
 }
+
+/** The invitation's answer events, newest first, with who saved them and when. Values are stored JSON. */
+export function loadAnswerHistory(db: Db, invitationId: string) {
+  return db
+    .select({
+      id: answerEvents.id,
+      guestId: answerEvents.guestId,
+      fieldKey: answerEvents.fieldKey,
+      value: answerEvents.value,
+      at: changeSets.createdAt,
+      actor: changeSets.actor,
+      actorEmail: changeSets.actorEmail,
+    })
+    .from(answerEvents)
+    .innerJoin(changeSets, eq(changeSets.id, answerEvents.changeSetId))
+    .where(eq(answerEvents.invitationId, invitationId))
+    .orderBy(desc(answerEvents.id));
+}
+
+export type AnswerHistoryEntry = Awaited<ReturnType<typeof loadAnswerHistory>>[number];

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmailTestHarness, type EmailTestHarness } from 'void/email/testing';
 import { newId, newToken } from '../src/admin/ids';
-import { ADMIN_EMAIL, formFields, startAdminApp } from './admin-app';
+import { ADMIN_EMAIL, decode, formFields, startAdminApp } from './admin-app';
 
 let app: Awaited<ReturnType<typeof startAdminApp>>;
 let inbox: EmailTestHarness;
@@ -164,5 +164,59 @@ describe('answering on a guest’s behalf', () => {
     expect(formFields(html, `/admin/invitations/${id}/answers`)[`g.${taro}.attendance`]).toBe('no');
     expect(await changeSets()).toEqual([{ kind: 'answers', actor: 'guest', actor_email: null }]);
     expect(await answerEvents()).toEqual([{ guest_id: taro, field_key: 'attendance', value: '"no"' }]);
+  });
+});
+
+/** The body rows of the table named by `caption`, each as its cells' text, empty cells kept. */
+function tableRows(html: string, caption: string): string[][] {
+  const table = new RegExp(`<caption>${caption}</caption>[\\s\\S]*?</table>`).exec(html)?.[0] ?? '';
+  const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? '';
+  return [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+    [...(row ?? '').matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(([, cell]) =>
+      decode((cell ?? '').replace(/<[^>]+>/g, '')),
+    ),
+  );
+}
+
+describe('the answer history', () => {
+  it('lists every answer event newest first, with who saved it and the value as a person reads it', async () => {
+    const { id, token, guestIds } = await invitation('試験 太郎 様', [{ name: '試験 太郎', kind: 'adult' }]);
+    const [taro] = guestIds;
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T03:00:00Z') });
+    const card = formFields(await (await app.request(`/i/${token}`, {}, { signedIn: false })).text());
+    await app.post(`/i/${token}/rsvp`, {
+      ...card,
+      [`g.${taro}.attendance`]: 'yes',
+      'address.postalCode': '100-0001',
+      'address.address': '東京都千代田区千代田1-1',
+      message: 'おめでとう',
+    });
+    vi.setSystemTime(new Date('2026-12-21T03:00:00Z'));
+    await sendProxy(id, { ...(await proxyForm(id)), [`g.${taro}.allergy`]: 'えび', message: '' });
+    // A value written under an older field definition, which no longer reads.
+    const db = app.t.env.DB as D1Database;
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO change_sets (id, invitation_id, kind, actor, actor_email, created_at) VALUES ('old', ?, 'answers', 'admin', ?, ?)`,
+        )
+        .bind(id, ADMIN_EMAIL, Date.parse('2026-12-22T03:00:00Z')),
+      db
+        .prepare(
+          `INSERT INTO answer_events (change_set_id, invitation_id, guest_id, field_key, value) VALUES ('old', ?, ?, 'attendance', '"maybe"')`,
+        )
+        .bind(id, taro),
+    ]);
+
+    const { html } = await app.open(`/admin/invitations/${id}`);
+
+    expect(tableRows(html, '回答の変更履歴')).toEqual([
+      ['2026/12/22 12:00:00', ADMIN_EMAIL, '試験 太郎', 'ご出欠', '"maybe"'],
+      ['2026/12/21 12:00:00', ADMIN_EMAIL, '試験 太郎', 'アレルギー・苦手な食材', 'えび'],
+      ['2026/12/21 12:00:00', ADMIN_EMAIL, '招待', 'メッセージ', '（消去）'],
+      ['2026/12/20 12:00:00', 'ゲスト本人', '試験 太郎', 'ご出欠', '出席'],
+      ['2026/12/20 12:00:00', 'ゲスト本人', '招待', 'メッセージ', 'おめでとう'],
+      ['2026/12/20 12:00:00', 'ゲスト本人', '招待', 'ご住所', '〒100-0001 東京都千代田区千代田1-1'],
+    ]);
   });
 });
