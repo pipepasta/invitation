@@ -27,7 +27,12 @@ if (!target.accessTeamDomain || !target.accessAud) {
 }
 
 export default defineConfig({
-  routing: { isr: false },
+  routing: {
+    isr: false,
+    headers: {
+      '/*': ['X-Robots-Tag: noindex, nofollow', 'Referrer-Policy: no-referrer', 'Cache-Control: private, no-store'],
+    },
+  },
   worker: {
     compatibility_date: '2026-03-24',
     vars: {
