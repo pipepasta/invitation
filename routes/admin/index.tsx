@@ -6,6 +6,7 @@ import { loadOverview } from '../../src/admin/roster-store';
 import { answersFromRows, type GuestId } from '../../src/domain/answers';
 import { missingRequired } from '../../src/domain/required';
 import { type InvitationStatus, invitationStatus } from '../../src/domain/status';
+import { notifyFailed, notifyState } from '../../src/notify/state';
 
 const statusLabels: Record<InvitationStatus, string> = {
   unopened: '未開封',
@@ -16,6 +17,7 @@ const statusLabels: Record<InvitationStatus, string> = {
 
 export const GET = defineHandler(async (c) => {
   const overview = await loadOverview(db);
+  const now = new Date();
   const rows = overview.invitations.map((invitation) => {
     const guests = overview.guests
       .filter((g) => g.invitationId === invitation.id)
@@ -29,7 +31,8 @@ export const GET = defineHandler(async (c) => {
       answers,
       missing: missingRequired(guests, answers),
     });
-    return { invitation, guestCount: guests.length, status };
+    const failed = overview.replies.some((r) => r.invitationId === invitation.id && notifyFailed(notifyState(r, now)));
+    return { invitation, guestCount: guests.length, status, failed };
   });
   const active = rows.filter((r) => r.invitation.archivedAt === null);
   const archived = rows.filter((r) => r.invitation.archivedAt !== null);
@@ -55,6 +58,7 @@ export const GET = defineHandler(async (c) => {
               <th scope="col">人数</th>
               <th scope="col">状態</th>
               <th scope="col">開封日時</th>
+              <th scope="col">通知</th>
             </tr>
           </thead>
           <tbody>
@@ -64,6 +68,7 @@ export const GET = defineHandler(async (c) => {
                 <td>{r.guestCount}</td>
                 <td>{statusLabels[r.status]}</td>
                 <td>{r.invitation.openedAt ? formatJst(r.invitation.openedAt) : '—'}</td>
+                <td>{r.failed ? '通知の失敗あり' : ''}</td>
               </tr>
             ))}
           </tbody>

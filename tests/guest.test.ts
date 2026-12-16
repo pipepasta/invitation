@@ -408,6 +408,8 @@ describe('notifying the admins', () => {
     app.query<{ notified_at: number | null; notify_error: string | null }>(
       'SELECT notified_at, notify_error FROM change_sets ORDER BY created_at',
     );
+  const FAILED = '通知の失敗あり';
+  const adminList = async () => (await app.request('/admin')).text();
   const sendAndSettle = async (token: string, fields: Record<string, string>) => {
     const response = await send(token, fields);
     await app.settle();
@@ -444,6 +446,8 @@ describe('notifying the admins', () => {
     const [record] = await notifyRecords();
     expect(record?.notified_at).toEqual(expect.any(Number));
     expect(record?.notify_error).toBeNull();
+    expect(await adminList()).not.toContain(FAILED);
+    expect(await (await app.request(`/admin/invitations/${id}`)).text()).toContain('<td>送信済み（');
   });
 
   it('marks a later reply that changes answers as a change, with the counts after it', async () => {
@@ -474,9 +478,9 @@ describe('notifying the admins', () => {
     expect(inbox.messages).toHaveLength(1);
   });
 
-  it('records a failed send', async () => {
+  it('records a failed send and marks the invitation in the list and on its page', async () => {
     inbox.dispose();
-    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const { id, token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
 
     const response = await sendAndSettle(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
 
@@ -484,5 +488,30 @@ describe('notifying the admins', () => {
     const [record] = await notifyRecords();
     expect(record?.notified_at).toBeNull();
     expect(record?.notify_error).toMatch(/^BINDING_MISSING: /);
+    expect(await adminList()).toContain(FAILED);
+    expect(await (await app.request(`/admin/invitations/${id}`)).text()).toContain('失敗：BINDING_MISSING');
+  });
+
+  it('marks a reply whose send recorded nothing for more than 10 minutes', async () => {
+    const { id } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const db = app.t.env.DB as D1Database;
+    const guestReply = (minutesAgo: number) =>
+      db
+        .prepare(
+          `INSERT INTO change_sets (id, invitation_id, kind, actor, created_at) VALUES (?, ?, 'answers', 'guest', ?)`,
+        )
+        .bind(newId(), id, Date.now() - minutesAgo * 60_000)
+        .run();
+
+    await guestReply(5);
+    const recent = await adminList();
+    await guestReply(11);
+    const late = await adminList();
+
+    expect(recent).not.toContain(FAILED);
+    expect(late).toContain(FAILED);
+    const page = await (await app.request(`/admin/invitations/${id}`)).text();
+    expect(page).toContain('記録なし（送信中）');
+    expect(page).toContain('記録なし（送信が途中で止まりました）');
   });
 });

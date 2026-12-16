@@ -1,7 +1,9 @@
 import { raw } from 'void/html';
 import type { Roster } from '../domain/roster';
+import type { NotifyRecord } from '../notify/state';
 import { HistoryTable } from './history';
 import { Layout, ScrollTable } from './layout';
+import { RepliesTable } from './replies';
 import { type FormValues, RosterFormView } from './roster-form';
 import type { HistoryEntry } from './roster-store';
 
@@ -24,6 +26,8 @@ export function InvitationPage({
   url,
   values,
   history,
+  replies,
+  now,
   notice,
   alert,
   errors,
@@ -33,6 +37,8 @@ export function InvitationPage({
   url: string;
   values: FormValues;
   history: HistoryEntry[];
+  replies: NotifyRecord[];
+  now: Date;
   notice?: string;
   alert?: string;
   errors?: string[];
@@ -117,6 +123,11 @@ export function InvitationPage({
         ) : (
           <a href={`${base}/archive`}>この招待を取り消す</a>
         )}
+      </section>
+
+      <section>
+        <h2>ゲストの返信と通知</h2>
+        <RepliesTable replies={replies} now={now} />
       </section>
 
       <section>

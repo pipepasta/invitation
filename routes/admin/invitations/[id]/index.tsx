@@ -8,7 +8,7 @@ import {
   valuesFromRoster,
   withNewRow,
 } from '../../../../src/admin/roster-form';
-import { loadHistory, loadRoster } from '../../../../src/admin/roster-store';
+import { loadGuestReplies, loadHistory, loadRoster } from '../../../../src/admin/roster-store';
 import {
   doneMessage,
   readStamp,
@@ -27,7 +27,10 @@ async function page(
   props: { values?: FormValues; notice?: string; alert?: string; errors?: string[] } = {},
   status: 200 | 400 | 409 = 200,
 ) {
-  const history = await loadHistory(db, roster.invitation.id);
+  const [history, replies] = await Promise.all([
+    loadHistory(db, roster.invitation.id),
+    loadGuestReplies(db, roster.invitation.id),
+  ]);
   return c.html(
     <InvitationPage
       email={c.get('adminEmail')}
@@ -35,6 +38,8 @@ async function page(
       url={invitationUrl(c.req.url, roster.invitation.token)}
       values={props.values ?? valuesFromRoster(roster, baseEventId)}
       history={history}
+      replies={replies}
+      now={new Date()}
       notice={props.notice}
       alert={props.alert}
       errors={props.errors}

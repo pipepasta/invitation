@@ -1,5 +1,5 @@
 import { changeSets, guests, invitations, rosterEvents } from '@schema';
-import { type db as appDb, asc, type BatchItem, desc, eq, isNull, sql } from 'void/db';
+import { and, type db as appDb, asc, type BatchItem, desc, eq, isNull, sql } from 'void/db';
 import type { AnswerRow } from '../domain/answers';
 import { changedColumns, type Roster, type RosterChange } from '../domain/roster';
 import { guardedChangeSet } from '../store/change-set';
@@ -120,9 +120,29 @@ export function loadHistory(db: Db, invitationId: string): Promise<HistoryEntry[
     .orderBy(desc(rosterEvents.id));
 }
 
-/** Every invitation, every active guest, and the latest answer per (invitation, guest, field): three queries. */
+const guestReplies = and(eq(changeSets.kind, 'answers'), eq(changeSets.actor, 'guest'));
+const notifyColumns = {
+  invitationId: changeSets.invitationId,
+  createdAt: changeSets.createdAt,
+  notifiedAt: changeSets.notifiedAt,
+  notifyError: changeSets.notifyError,
+};
+
+/** The guest's replies to one invitation, newest first, with what became of their notifications. */
+export function loadGuestReplies(db: Db, invitationId: string) {
+  return db
+    .select(notifyColumns)
+    .from(changeSets)
+    .where(and(guestReplies, eq(changeSets.invitationId, invitationId)))
+    .orderBy(desc(changeSets.createdAt));
+}
+
+/**
+ * Every invitation, every active guest, the latest answer per (invitation, guest, field), and the
+ * notification record of every guest reply: four queries, however many invitations there are.
+ */
 export async function loadOverview(db: Db) {
-  const [invitationRows, guestRows, answerRows] = await db.batch([
+  const [invitationRows, guestRows, answerRows, replyRows] = await db.batch([
     db.select().from(invitations).orderBy(asc(invitations.createdAt), asc(invitations.id)),
     db.select().from(guests).where(isNull(guests.archivedAt)).orderBy(asc(guests.position), asc(guests.id)),
     db.all<AnswerRow & { invitationId: string }>(sql`
@@ -130,6 +150,7 @@ export async function loadOverview(db: Db) {
         SELECT *, ROW_NUMBER() OVER (PARTITION BY invitation_id, guest_id, field_key ORDER BY id DESC) AS n
         FROM answer_events
       ) WHERE n = 1`),
+    db.select(notifyColumns).from(changeSets).where(guestReplies),
   ]);
-  return { invitations: invitationRows, guests: guestRows, answers: answerRows };
+  return { invitations: invitationRows, guests: guestRows, answers: answerRows, replies: replyRows };
 }
