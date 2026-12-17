@@ -58,14 +58,14 @@ describe('the guest page', () => {
   it.each([
     ['an unknown token', async () => ({ token: newToken() })],
     ['an archived invitation', () => invitation([{ name: '試験 太郎', kind: 'adult' }], { archived: true })],
-  ])('answers %s with the empty page of / and a 404', async (_, make) => {
+  ])('answers %s with the 404 page of an unknown path', async (_, make) => {
     const { token } = await make();
-    const home = await (await guest('/')).text();
+    const unknown = await (await guest('/nope')).text();
 
     const response = await guest(`/i/${token}`);
 
     expect(response.status).toBe(404);
-    expect(await response.text()).toBe(home);
+    expect(await response.text()).toBe(unknown);
   });
 
   it('writes nothing when fetched, as a link preview crawler would', async () => {
