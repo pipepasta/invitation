@@ -70,6 +70,7 @@ export function ProxyForm({
       {invitationFields.map((field) => (
         <ProxyInput {...proxy} field={field} guestId={null} label={field.label} />
       ))}
+      <p class="form-scope">このボタンで保存するのは「回答の代理入力」の内容だけです。</p>
       <button type="submit">代理で回答する</button>
     </form>
   );

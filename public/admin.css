@@ -1,0 +1,326 @@
+/*
+ * The admin screens on top of Pico CSS (classless). The palette follows the invitation (ivory, deep
+ * green, a gold rule); the type is plain sans at 93.75%. Only presentation lives here: labels, names
+ * and table headers stay in the HTML, where people and agents read them.
+ */
+:root[data-theme="light"] {
+  --pico-font-size: 93.75%;
+  --pico-border-radius: 0.5rem;
+  --pico-background-color: #faf6ee;
+  --pico-color: #36352e;
+  --pico-muted-color: #7a7364;
+  --pico-primary: #2f3a24;
+  --pico-primary-background: #2f3a24;
+  --pico-primary-hover: #46573a;
+  --pico-primary-hover-background: #46573a;
+  --pico-primary-inverse: #faf6ee;
+  --pico-primary-underline: rgba(47, 58, 36, 0.4);
+  --pico-form-element-background-color: #fffdf8;
+  --pico-form-element-border-color: #dcd2bd;
+  --pico-table-border-color: #e6dcc8;
+  --pico-muted-border-color: #e6dcc8;
+  --accent: #b08d4a;
+  --card-bg: #fffdf8;
+  --line: #e6dcc8;
+  --zebra: #f6f0e4;
+  --caution: #9b2b1f;
+  --b-unopened-bg: #ece7dc;
+  --b-unopened-fg: #5d5a50;
+  --b-opened-bg: #f1e5c6;
+  --b-opened-fg: #6f5416;
+  --b-partial-bg: #f8dcc0;
+  --b-partial-fg: #8a4300;
+  --b-complete-bg: #dbe7d2;
+  --b-complete-fg: #2f5a1f;
+  --b-failed-bg: #f4d3cd;
+  --b-failed-fg: #9b2b1f;
+}
+
+body > header,
+body > main {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+h1,
+h2,
+h3 {
+  color: var(--pico-primary);
+  letter-spacing: 0.02em;
+}
+h1 {
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 0.4rem;
+}
+
+/* Status: the words stay, the color only adds to them. */
+.badge {
+  display: inline-block;
+  padding: 0.15em 0.7em;
+  border-radius: 999px;
+  font-size: 0.82em;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.6;
+}
+.badge[data-status="unopened"] {
+  background: var(--b-unopened-bg);
+  color: var(--b-unopened-fg);
+}
+.badge[data-status="openedNoReply"] {
+  background: var(--b-opened-bg);
+  color: var(--b-opened-fg);
+}
+.badge[data-status="partial"] {
+  background: var(--b-partial-bg);
+  color: var(--b-partial-fg);
+}
+.badge[data-status="complete"] {
+  background: var(--b-complete-bg);
+  color: var(--b-complete-fg);
+}
+.badge[data-status="notifyFailed"] {
+  background: var(--b-failed-bg);
+  color: var(--b-failed-fg);
+}
+
+/* Radios side by side; the hint of a radio group on its own line. */
+label:has(> input[type="radio"]) {
+  display: inline-flex;
+  margin-right: 1.25rem;
+}
+fieldset > small {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--pico-muted-color);
+}
+fieldset {
+  margin-bottom: 0.8rem;
+}
+
+/* Totals first as large numbers; the detailed table follows. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+}
+.stat {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--pico-border-radius);
+  padding: 0.9rem 1.2rem;
+}
+.stat dt {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--pico-muted-color);
+}
+.stat dd {
+  margin: 0;
+  font-size: 2.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stat dd small {
+  font-size: 0.9rem;
+  font-weight: 400;
+  margin-left: 0.2em;
+}
+.stat[data-kind="attending"] dd {
+  color: var(--b-complete-fg);
+}
+.stat[data-kind="unanswered"] dd {
+  color: var(--b-partial-fg);
+}
+
+/* Tables: numbers and dates on one line, numbers right-aligned under their headers, zebra rows. */
+table {
+  font-size: 0.92rem;
+}
+th,
+td {
+  white-space: nowrap;
+}
+td:first-child,
+td:last-child {
+  white-space: normal;
+}
+/* On a phone the addressee column keeps a readable width instead of wrapping every two characters. */
+td:first-child {
+  min-width: 9em;
+}
+th.num,
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--pico-background-color);
+  z-index: 1;
+}
+tbody tr:nth-child(even) td,
+tbody tr:nth-child(even) th {
+  background: var(--zebra);
+}
+caption {
+  text-align: left;
+  font-weight: 700;
+  color: var(--pico-primary);
+}
+
+/* Filters as pills, the current one filled. Pico's nav links carry negative margins; undo them here. */
+nav[aria-label="状態で絞り込む"] ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 1.5rem 0 0.5rem;
+}
+nav[aria-label="状態で絞り込む"] li {
+  list-style: none;
+  padding: 0;
+}
+nav[aria-label="状態で絞り込む"] a {
+  margin: 0;
+  display: inline-block;
+  padding: 0.25em 0.95em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+nav[aria-label="状態で絞り込む"] a[aria-current="page"] {
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  border-color: transparent;
+}
+a[href="/admin/invitations/new"] {
+  display: inline-block;
+  padding: 0.5em 1.1em;
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  text-decoration: none;
+}
+
+/* Button weight: the main action filled, "add a row" outlined, taking something away in caution red. */
+button[name="intent"][value="add_row"] {
+  background: transparent;
+  color: var(--pico-primary);
+  border: 1px solid var(--pico-primary);
+}
+button[data-tone="caution"] {
+  background: var(--caution);
+  border-color: var(--caution);
+  color: #fff;
+}
+form button[type="submit"] {
+  width: auto;
+  min-width: 12rem;
+}
+
+/* Invitation page: sections as cards, the answers beside the URL and roster on a wide screen. */
+main[data-page="invitation"] > section {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--pico-border-radius);
+  padding: 1.2rem 1.5rem 0.4rem;
+  margin-bottom: 1.5rem;
+}
+main[data-page="invitation"] > section h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.8rem;
+}
+#jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+#jump li {
+  list-style: none;
+  padding: 0;
+  font-size: 0.9rem;
+}
+#answer-status .badge {
+  font-size: 0.95rem;
+}
+@media (min-width: 1100px) {
+  main[data-page="invitation"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    align-items: start;
+    grid-template-areas:
+      "title title"
+      "jump jump"
+      "notice notice"
+      "answers url"
+      "answers roster"
+      "aguests aguests"
+      "notify notify"
+      "ahistory ahistory"
+      "rhistory rhistory"
+      "archive archive";
+  }
+  main[data-page="invitation"] > h1 {
+    grid-area: title;
+  }
+  main[data-page="invitation"] > p {
+    grid-column: 1 / -1;
+  }
+  #jump {
+    grid-area: jump;
+  }
+  #answers {
+    grid-area: answers;
+  }
+  #url {
+    grid-area: url;
+  }
+  #roster {
+    grid-area: roster;
+  }
+  #archived-guests {
+    grid-area: aguests;
+  }
+  #notify {
+    grid-area: notify;
+  }
+  #answer-history {
+    grid-area: ahistory;
+  }
+  #roster-history {
+    grid-area: rhistory;
+  }
+  #archive {
+    grid-area: archive;
+  }
+  #roster fieldset:has(input[name$=".name"]) {
+    display: grid;
+    grid-template-columns: 2fr 1fr 0.8fr;
+    gap: 0 0.8rem;
+  }
+  #roster fieldset:has(input[name$=".name"]) > legend,
+  #roster fieldset:has(input[name$=".name"]) > p,
+  #roster fieldset:has(input[name$=".name"]) > input[type="hidden"] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Which form a button saves, said next to it: the page holds two separate forms. */
+.form-scope {
+  font-size: 0.85rem;
+  color: var(--pico-muted-color);
+  margin-bottom: 0.5rem;
+}
+
+/* Proxy answers: hide a guest's allergy and meal fields until 出席 is chosen (CSS only, no script). */
+form
+  fieldset:has(input[name$=".attendance"][value="yes"]:not(:checked))
+  :is(label:has(textarea[name$=".allergy"]), small[id$=".allergy-hint"], fieldset:has(input[name$=".kidsMeal"])) {
+  display: none;
+}

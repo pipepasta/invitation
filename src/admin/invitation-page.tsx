@@ -9,10 +9,10 @@ import { invitationStatus } from '../domain/status';
 import type { NotifyRecord } from '../notify/state';
 import { type AnswerHistoryEntry, type GuestInvitation, loadAnswerHistory, loadById } from '../store/answer-store';
 import { AnswerHistoryTable } from './answer-history';
-import { describeMissing, statusLabels } from './answer-view';
+import { describeMissing } from './answer-view';
 import { HistoryTable } from './history';
 import { newId } from './ids';
-import { Layout, ScrollTable } from './layout';
+import { Layout, ScrollTable, StatusBadge } from './layout';
 import { ProxyForm, type ProxyValues } from './proxy-form';
 import { RepliesTable } from './replies';
 import { type FormValues, RosterFormView, valuesFromRoster } from './roster-form';
@@ -98,7 +98,10 @@ function AnswerStatus({ current, openedAt }: { current: GuestInvitation; openedA
   return (
     <>
       <p>
-        状態：<span id="answer-status">{statusLabels[status]}</span>
+        状態：
+        <span id="answer-status">
+          <StatusBadge status={status} />
+        </span>
       </p>
       {status === 'partial' && <p>未記入：{describeMissing(missing, guests).join('、')}</p>}
     </>
@@ -140,13 +143,39 @@ export function InvitationPage({
   const archivedGuests = roster.guests.filter((g) => g.archivedAt !== null);
   const activeIds = new Set(roster.guests.filter((g) => g.archivedAt === null).map((g) => g.id));
   return (
-    <Layout title={invitation.addresseeJa} email={email}>
+    <Layout title={invitation.addresseeJa} email={email} page="invitation">
       <h1>{invitation.addresseeJa}</h1>
+      <nav id="jump" aria-label="このページの中">
+        <ul>
+          <li>
+            <a href="#answers">回答</a>
+          </li>
+          <li>
+            <a href="#roster">宛名とゲスト</a>
+          </li>
+          <li>
+            <a href="#notify">返信と通知</a>
+          </li>
+          <li>
+            <a href="#answer-history">変更履歴</a>
+          </li>
+        </ul>
+      </nav>
       {notice && <p role="status">{notice}</p>}
       {alert && <p role="alert">{alert}</p>}
       {invitation.archivedAt && <p>この招待は取り消されています。URLは使えません。</p>}
 
-      <section>
+      <section id="answers">
+        <h2>回答</h2>
+        <AnswerStatus current={current} openedAt={invitation.openedAt} />
+        <h3>回答の代理入力</h3>
+        <p>
+          電話などで受けた返事を入れます。わかった分だけ保存できます。返信期限に関係なく保存でき、通知メールは送りません。
+        </p>
+        <ProxyForm invitationId={invitation.id} guests={proxyGuests(current)} proxy={proxy} />
+      </section>
+
+      <section id="url">
         <h2>招待のURL</h2>
         <label>
           招待のURL
@@ -169,7 +198,7 @@ export function InvitationPage({
         </p>
       </section>
 
-      <section>
+      <section id="roster">
         <h2>宛名とゲスト</h2>
         <RosterFormView
           values={values}
@@ -181,18 +210,8 @@ export function InvitationPage({
         />
       </section>
 
-      <section>
-        <h2>回答</h2>
-        <AnswerStatus current={current} openedAt={invitation.openedAt} />
-        <h3>回答の代理入力</h3>
-        <p>
-          電話などで受けた返事を入れます。わかった分だけ保存できます。返信期限に関係なく保存でき、通知メールは送りません。
-        </p>
-        <ProxyForm invitationId={invitation.id} guests={proxyGuests(current)} proxy={proxy} />
-      </section>
-
       {archivedGuests.length > 0 && (
-        <section>
+        <section id="archived-guests">
           <h2>取り消したゲスト</h2>
           <ScrollTable>
             <table>
@@ -218,7 +237,7 @@ export function InvitationPage({
         </section>
       )}
 
-      <section>
+      <section id="archive">
         <h2>招待の取り消し</h2>
         {invitation.archivedAt ? (
           <a href={`${base}/restore`}>この招待を元に戻す</a>
@@ -227,17 +246,17 @@ export function InvitationPage({
         )}
       </section>
 
-      <section>
+      <section id="notify">
         <h2>ゲストの返信と通知</h2>
         <RepliesTable replies={replies} now={now} />
       </section>
 
-      <section>
+      <section id="answer-history">
         <h2>回答の変更履歴</h2>
         <AnswerHistoryTable entries={answerHistory} guests={roster.guests} />
       </section>
 
-      <section>
+      <section id="roster-history">
         <h2>名簿の変更履歴</h2>
         <HistoryTable entries={history} />
       </section>

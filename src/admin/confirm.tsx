@@ -6,13 +6,21 @@ import { Layout } from './layout';
 import { loadRoster } from './roster-store';
 import { type Done, readStamp, STALE_MESSAGE, type Stamp, saveRoster } from './submit';
 
-type ConfirmAction = { heading: string; effect: string; done: Done; form: (target: RosterTarget) => RosterForm };
+type ConfirmAction = {
+  heading: string;
+  effect: string;
+  done: Done;
+  form: (target: RosterTarget) => RosterForm;
+  /** An operation that takes something away (a URL, an invitation, a guest) gets the caution style. */
+  caution?: true;
+};
 
 /** The operations that ask first, by the last segment of their URL. Each is one form with one button. */
 const actions = {
   invitation: {
     regenerate: {
       heading: 'URLを作り直す',
+      caution: true,
       effect:
         '今のURLは使えなくなり、新しいURLができます。ゲストには新しいURLを送り直してください。回答と履歴はそのまま残ります。',
       done: 'regenerated',
@@ -20,6 +28,7 @@ const actions = {
     },
     archive: {
       heading: 'この招待を取り消す',
+      caution: true,
       effect:
         'この招待のURLは使えなくなり、一覧では取り消し済みに移ります。回答と履歴は消えません。あとで元に戻せます。',
       done: 'archived',
@@ -35,6 +44,7 @@ const actions = {
   guest: {
     archive: {
       heading: 'このゲストを取り消す',
+      caution: true,
       effect: 'このゲストを返信カードと集計から外します。回答と履歴は消えません。あとで元に戻せます。',
       done: 'guestArchived',
       form: (target) => ({ type: 'archive', target }),
@@ -74,7 +84,9 @@ function page(c: CloudContext, resolved: Resolved, stamp: Stamp, alert?: string)
       <form method="post">
         <input type="hidden" name="change_set_id" value={stamp.changeSetId} />
         <input type="hidden" name="base_event_id" value={String(stamp.baseEventId)} />
-        <button type="submit">{action.heading}</button>
+        <button type="submit" data-tone={action.caution ? 'caution' : undefined}>
+          {action.heading}
+        </button>
       </form>
       <p>
         <a href={`/admin/invitations/${invitation.id}`}>やめて招待のページに戻る</a>

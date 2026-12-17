@@ -2,7 +2,7 @@ import { deadline } from 'virtual:invitation-content';
 import { defineHandler } from 'void';
 import { db } from 'void/db';
 import { describeMissing, statusLabels } from '../../src/admin/answer-view';
-import { formatJst, Layout, ScrollTable } from '../../src/admin/layout';
+import { formatJst, Layout, ScrollTable, StatusBadge } from '../../src/admin/layout';
 import { type InvitationSummary, loadSummaries } from '../../src/admin/overview';
 import { countAttendance, type Tally } from '../../src/domain/attendance';
 import type { InvitationStatus } from '../../src/domain/status';
@@ -27,32 +27,59 @@ function AttendanceTable({ active }: { active: InvitationSummary[] }) {
   const row = (label: string, t: Tally) => (
     <tr>
       <th scope="row">{label}</th>
-      <td>{t.attending}</td>
-      <td>{t.declining}</td>
-      <td>{t.unanswered}</td>
-      <td>{t.attending + t.declining + t.unanswered}</td>
+      <td class="num">{t.attending}</td>
+      <td class="num">{t.declining}</td>
+      <td class="num">{t.unanswered}</td>
+      <td class="num">{t.attending + t.declining + t.unanswered}</td>
     </tr>
   );
+  const cards: [string, string, number][] = [
+    ['attending', '出席', total.attending],
+    ['declining', '欠席', total.declining],
+    ['unanswered', '未回答', total.unanswered],
+    ['all', '招待した人数', total.attending + total.declining + total.unanswered],
+  ];
   return (
-    <ScrollTable>
-      <table>
-        <caption>出欠の集計</caption>
-        <thead>
-          <tr>
-            <th scope="col">区分</th>
-            <th scope="col">出席</th>
-            <th scope="col">欠席</th>
-            <th scope="col">未回答</th>
-            <th scope="col">計</th>
-          </tr>
-        </thead>
-        <tbody>
-          {row('大人', adult)}
-          {row('子ども', child)}
-          {row('合計', total)}
-        </tbody>
-      </table>
-    </ScrollTable>
+    <>
+      <dl class="stats">
+        {cards.map(([kind, label, n]) => (
+          <div class="stat" data-kind={kind}>
+            <dt>{label}</dt>
+            <dd>
+              {n}
+              <small>人</small>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <ScrollTable>
+        <table>
+          <caption>出欠の集計</caption>
+          <thead>
+            <tr>
+              <th scope="col">区分</th>
+              <th scope="col" class="num">
+                出席
+              </th>
+              <th scope="col" class="num">
+                欠席
+              </th>
+              <th scope="col" class="num">
+                未回答
+              </th>
+              <th scope="col" class="num">
+                計
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {row('大人', adult)}
+            {row('子ども', child)}
+            {row('合計', total)}
+          </tbody>
+        </table>
+      </ScrollTable>
+    </>
   );
 }
 
@@ -86,7 +113,7 @@ export const GET = defineHandler(async (c) => {
                 href={f.status === null ? '/admin' : `/admin?status=${f.status}`}
                 aria-current={f.status === filter ? 'page' : undefined}
               >
-                {f.label}
+                {`${f.label}（${f.status === null ? active.length : active.filter((s) => s.status === f.status).length}）`}
               </a>
             </li>
           ))}
@@ -98,7 +125,9 @@ export const GET = defineHandler(async (c) => {
           <thead>
             <tr>
               <th scope="col">宛名</th>
-              <th scope="col">人数</th>
+              <th scope="col" class="num">
+                人数
+              </th>
               <th scope="col">状態</th>
               <th scope="col">開封日時</th>
               <th scope="col">最後の回答日時</th>
@@ -110,11 +139,13 @@ export const GET = defineHandler(async (c) => {
             {shown.map((s) => (
               <tr>
                 <td>{link(s)}</td>
-                <td>{s.guests.length}</td>
-                <td>{statusLabels[s.status]}</td>
+                <td class="num">{s.guests.length}</td>
+                <td>
+                  <StatusBadge status={s.status} />
+                </td>
                 <td>{s.invitation.openedAt ? formatJst(s.invitation.openedAt) : '—'}</td>
                 <td>{s.lastAnswerAt ? formatJst(s.lastAnswerAt) : '—'}</td>
-                <td>{s.notifyFailed ? '通知の失敗あり' : ''}</td>
+                <td>{s.notifyFailed && <StatusBadge status="notifyFailed" />}</td>
                 <td>{s.status === 'partial' ? describeMissing(s.missing, s.guests).join('、') : ''}</td>
               </tr>
             ))}
