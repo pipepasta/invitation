@@ -150,7 +150,7 @@ describe('build', { timeout: 120_000 }, () => {
     const { status, output } = run(npm, ['run', 'build'], exampleEnv);
 
     expect(status, output).toBe(0);
-    expect(output).toContain('client files clean; names from content.example.yaml');
+    expect(output).toContain('client files clean; names, venue and date from content.example.yaml');
   });
 
   const { couple } = parse(readFileSync(join(root, exampleEnv.INVITATION_CONTENT), 'utf8'));
