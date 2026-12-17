@@ -263,7 +263,7 @@ const opened = (invitationId: string, at: number) =>
 const yes = '"yes"';
 const no = '"no"';
 const tokyo = '{"postalCode":"1000001","address":"東京都千代田区千代田1-1"}';
-const kobe = '{"postalCode":"6500042","address":"兵庫県神戸市中央区波止場町"}';
+const sampleAddress = '{"postalCode":"1000001","address":"東京都千代田区千代田"}';
 
 /**
  * A couple who both attend, a family whose child attends and one adult declines (with an archived
@@ -308,7 +308,7 @@ async function seedDataset() {
     [jita ?? null, 'attendance', yes],
     [jita ?? null, 'kidsMeal', '"share"'],
     [jimi ?? null, 'attendance', yes],
-    [null, 'address', kobe],
+    [null, 'address', sampleAddress],
   ]);
 
   await invitation(
@@ -402,7 +402,7 @@ describe('the invitation list', () => {
 
 describe('the guest sheet', () => {
   const tokyoLine = '〒100-0001 東京都千代田区千代田1-1';
-  const kobeLine = '〒650-0042 兵庫県神戸市中央区波止場町';
+  const sampleAddressLine = '〒100-0001 東京都千代田区千代田';
 
   it('lists each active guest of an active invitation with their answers as a person reads them', async () => {
     await seedDataset();
@@ -421,9 +421,9 @@ describe('the guest sheet', () => {
     expect(tableRows(html, 'ゲスト一覧')).toEqual([
       ['試験 一郎 様／一子 様', '試験 一郎', '大人', '出席', 'えび', '', tokyoLine],
       ['試験 一郎 様／一子 様', '試験 一子', '大人', '出席', '', '', tokyoLine],
-      ['試験 二郎 様 ご家族様', '試験 二郎', '大人', '欠席', '', '', kobeLine],
-      ['試験 二郎 様 ご家族様', '試験 二子', '大人', '出席', '', '', kobeLine],
-      ['試験 二郎 様 ご家族様', '試験 二太', '子ども', '出席', '', '取り分け', kobeLine],
+      ['試験 二郎 様 ご家族様', '試験 二郎', '大人', '欠席', '', '', sampleAddressLine],
+      ['試験 二郎 様 ご家族様', '試験 二子', '大人', '出席', '', '', sampleAddressLine],
+      ['試験 二郎 様 ご家族様', '試験 二太', '子ども', '出席', '', '取り分け', sampleAddressLine],
       ['試験 三郎 様', '試験 三郎', '大人', '', '', '', ''],
       ['試験 三郎 様', '試験 三太', '子ども', '', '', '', ''],
       ['試験 四郎 様', '試験 四郎', '大人', '出席', '', '', ''],

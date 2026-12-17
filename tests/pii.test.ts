@@ -97,6 +97,33 @@ describe('check-pii --staged', () => {
     expect(output).toContain(`README.md: ${couple.groom.ja}`);
   });
 
+  it("refuses the venue's postal code (with or without its hyphen), its town and the wedding date", () => {
+    const content = join(mkdtempSync(join(tmpdir(), 'content-')), 'content.yaml');
+    writeFileSync(
+      content,
+      [
+        'couple: { groom: { ja: 仮野 太郎, en: Taro Kano }, bride: { ja: 仮野 花子, en: Hanako Kano }, monogram: T&H }',
+        'event: { date: 2099-03-04 }',
+        'venue: { nameJa: 見本聖堂, nameEn: Mihon Hall, postalCode: 123-4567, address: 架空県見本市見本町9-8, tel: 000-1111-2222 }',
+      ].join('\n'),
+    );
+    const dir = repoWithStaged({
+      'a.ts': 'const zip = "1234567";',
+      'b.ts': '// 〒123-4567 架空県見本市見本町',
+      'c.md': '2099年3月4日',
+      'd.ts': 'const ok = "架空県見本市";',
+    });
+
+    const { status, output } = checkStaged(dir, { INVITATION_CONTENT: content });
+
+    expect(status).not.toBe(0);
+    expect(output).toContain('a.ts: 1234567');
+    expect(output).toContain('b.ts: 123-4567');
+    expect(output).toContain('b.ts: 架空県見本市見本町');
+    expect(output).toContain('c.md: 2099年3月4日');
+    expect(output).not.toContain('d.ts');
+  });
+
   it('reads the content file path from the untracked .env', () => {
     const dir = repoWithStaged({ 'README.md': `# ${couple.bride.ja}` });
     write(dir, { '.env': `INVITATION_CONTENT="${exampleContent}"\n` });
@@ -113,7 +140,7 @@ describe('check-pii --staged', () => {
     const { status, output } = checkStaged(dir);
 
     expect(status, output).toBe(0);
-    expect(output).toContain('names not checked (no INVITATION_CONTENT)');
+    expect(output).toContain('names, venue and date not checked (no content file)');
   });
 
   it('checks what will be committed, not the working copy', () => {

@@ -27,7 +27,7 @@ export function addressInputNames(name: string): { postalCode: string; address: 
   return { postalCode: `${name}.postalCode`, address: `${name}.address` };
 }
 
-/** 6500042 as 650-0042. */
+/** 1000001 as 100-0001. */
 export function formatPostalCode(digits: string): string {
   return /^\d{7}$/.test(digits) ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
 }

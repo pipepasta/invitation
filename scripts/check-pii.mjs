@@ -8,14 +8,15 @@
 //                                          Both look for the couple's names, email addresses,
 //                                          and files that never belong in git.
 //
-// The names come from the content file in INVITATION_CONTENT, read from the environment or from
-// the untracked .env. With --staged or --tracked and no content file, only the name check is
+// The private words (names, initials, venue, date) come from the content file in INVITATION_CONTENT,
+// read from the environment, the untracked .env, or else .remember/content/invitation.yaml. With --staged or --tracked and no content file, only the name check is
 // skipped, and it says so.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
+const PRIVATE_CONTENT = '.remember/content/invitation.yaml';
 const DEFAULT_DIRS = ['.cloudflare/output/v1/workers/default/assets', 'dist/client'];
 const NEVER_COMMIT = [/^\.env(\..*)?$/, /(^|\/)\.remember\//];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
@@ -33,22 +34,36 @@ const fail = (message) => {
 
 function contentFile() {
   if (process.env.INVITATION_CONTENT) return process.env.INVITATION_CONTENT;
-  if (!existsSync('.env')) return undefined;
-  const line = readFileSync('.env', 'utf8')
+  const line = (existsSync('.env') ? readFileSync('.env', 'utf8') : '')
     .split('\n')
     .find((l) => l.startsWith('INVITATION_CONTENT='));
   return (
     line
       ?.slice('INVITATION_CONTENT='.length)
       .trim()
-      .replace(/^["']|["']$/g, '') || undefined
+      .replace(/^["']|["']$/g, '') ||
+    // The decided home of the private content file; absent in CI, where this check then says it skipped.
+    (existsSync(PRIVATE_CONTENT) ? PRIVATE_CONTENT : undefined)
   );
 }
 
-function namePatterns(file) {
-  const { couple } = parse(readFileSync(file, 'utf8'));
+/** The private words a content file holds: the couple's names and initials, the venue, the wedding date. */
+function privatePatterns(file) {
+  const { couple, event, venue } = parse(readFileSync(file, 'utf8'));
   const names = [couple.groom.ja, couple.groom.en, couple.bride.ja, couple.bride.en];
-  const terms = [...new Set(names.flatMap((n) => [n, ...n.split(/\s+/)]))].filter((t) => t.length >= 2);
+  const words = [...names.flatMap((n) => [n, ...n.split(/\s+/)]), couple.monogram];
+  if (venue) {
+    const postal = String(venue.postalCode ?? '');
+    // The address up to its town: the block numbers alone say little, the town says where.
+    const town = String(venue.address ?? '').replace(/[\d０-９\-－ー丁目番地号\s]+$/u, '');
+    words.push(venue.nameJa, venue.nameEn, venue.tel, postal, postal.replace('-', ''), town);
+  }
+  if (event?.date) {
+    const date = event.date instanceof Date ? event.date.toISOString().slice(0, 10) : String(event.date);
+    const [y, m, d] = date.split('-');
+    words.push(date, `${y}/${m}/${d}`, `${y}年${Number(m)}月${Number(d)}日`);
+  }
+  const terms = [...new Set(words.filter(Boolean).map(String))].filter((t) => t.length >= 2);
   const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const unicodeEscaped = (s) =>
     s
@@ -92,8 +107,10 @@ function filesToCheck() {
 
 const content = contentFile();
 if (!content && !inRepo) fail('set INVITATION_CONTENT to the content file the build used.');
-const patterns = content ? namePatterns(content) : [];
-const files = filesToCheck();
+const patterns = content ? privatePatterns(content) : [];
+// Images and other binary files hold no readable text; a short term such as initials can turn up in
+// their bytes by chance.
+const files = filesToCheck().filter(([, text]) => !text.includes('\u0000'));
 
 const hits = files.flatMap(([path, text]) => [
   ...(inRepo && NEVER_COMMIT.some((rule) => rule.test(path)) ? [`${path}: this file never belongs in git`] : []),
@@ -108,5 +125,7 @@ const hits = files.flatMap(([path, text]) => [
 
 if (hits.length > 0) fail(`private data found:\n${hits.join('\n')}`);
 const scope = `${mode} files`;
-const nameNote = content ? `names from ${content}` : 'names not checked (no INVITATION_CONTENT)';
+const nameNote = content
+  ? `names, venue and date from ${content}`
+  : 'names, venue and date not checked (no content file)';
 console.log(`check-pii: ${files.length} ${scope} clean; ${nameNote}${inRepo ? ', email addresses' : ''}.`);
