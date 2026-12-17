@@ -113,7 +113,7 @@ export const GET = defineHandler(async (c) => {
                 href={f.status === null ? '/admin' : `/admin?status=${f.status}`}
                 aria-current={f.status === filter ? 'page' : undefined}
               >
-                {f.label}
+                {`${f.label}（${f.status === null ? active.length : active.filter((s) => s.status === f.status).length}）`}
               </a>
             </li>
           ))}

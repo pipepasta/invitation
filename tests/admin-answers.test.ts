@@ -216,12 +216,12 @@ describe('the answer history', () => {
     const { html } = await app.open(`/admin/invitations/${id}`);
 
     expect(tableRows(html, '回答の変更履歴')).toEqual([
-      ['2026/12/22 12:00:00', ADMIN_EMAIL, '試験 太郎', 'ご出欠', '"maybe"'],
-      ['2026/12/21 12:00:00', ADMIN_EMAIL, '試験 太郎', 'アレルギー・苦手な食材', 'えび'],
-      ['2026/12/21 12:00:00', ADMIN_EMAIL, '招待', 'メッセージ', '（消去）'],
-      ['2026/12/20 12:00:00', 'ゲスト本人', '試験 太郎', 'ご出欠', '出席'],
-      ['2026/12/20 12:00:00', 'ゲスト本人', '招待', 'メッセージ', 'おめでとう'],
-      ['2026/12/20 12:00:00', 'ゲスト本人', '招待', 'ご住所', '〒100-0001 東京都千代田区千代田1-1'],
+      ['2026/12/22 12:00', ADMIN_EMAIL, '試験 太郎', 'ご出欠', '"maybe"'],
+      ['2026/12/21 12:00', ADMIN_EMAIL, '試験 太郎', 'アレルギー・苦手な食材', 'えび'],
+      ['2026/12/21 12:00', ADMIN_EMAIL, '招待', 'メッセージ', '（消去）'],
+      ['2026/12/20 12:00', 'ゲスト本人', '試験 太郎', 'ご出欠', '出席'],
+      ['2026/12/20 12:00', 'ゲスト本人', '招待', 'メッセージ', 'おめでとう'],
+      ['2026/12/20 12:00', 'ゲスト本人', '招待', 'ご住所', '〒100-0001 東京都千代田区千代田1-1'],
     ]);
   });
 });
@@ -363,21 +363,21 @@ describe('the invitation list', () => {
     const { html } = await app.open('/admin');
 
     expect(tableRows(html, '招待一覧')).toEqual([
-      ['試験 一郎 様／一子 様', '2', '回答済み', '2026/12/17 12:00:00', '2026/12/18 12:00:00', '', ''],
-      ['試験 二郎 様 ご家族様', '3', '回答済み', '—', '2026/12/19 12:00:00', '', ''],
+      ['試験 一郎 様／一子 様', '2', '回答済み', '2026/12/17 12:00', '2026/12/18 12:00', '', ''],
+      ['試験 二郎 様 ご家族様', '3', '回答済み', '—', '2026/12/19 12:00', '', ''],
       ['試験 三郎 様', '2', '未開封', '—', '—', '', ''],
       [
         '試験 四郎 様',
         '3',
         '未記入あり',
-        '2026/12/19 12:00:00',
-        '2026/12/20 12:00:00',
+        '2026/12/19 12:00',
+        '2026/12/20 12:00',
         '',
         '試験 四太 様のお食事、試験 四子 様のご出欠、ご住所',
       ],
     ]);
     expect(tableRows(html, '取り消した招待').map((row) => row[0])).toEqual(['試験 五郎 様']);
-    expect(html).toContain('<a href="/admin" aria-current="page">全部</a>');
+    expect(html).toContain(`<a href="/admin" aria-current="page">全部（${tableRows(html, '招待一覧').length}）</a>`);
   });
 
   it.each([
@@ -391,8 +391,10 @@ describe('the invitation list', () => {
 
     const { html } = await app.open(`/admin?status=${status}`);
 
-    expect(all).toContain(`<a href="/admin?status=${status}">${label}</a>`);
-    expect(html).toContain(`<a href="/admin?status=${status}" aria-current="page">${label}</a>`);
+    expect(all).toContain(`<a href="/admin?status=${status}">${label}（${addressees.length}）</a>`);
+    expect(html).toContain(
+      `<a href="/admin?status=${status}" aria-current="page">${label}（${addressees.length}）</a>`,
+    );
     expect(tableRows(html, '招待一覧').map((row) => row[0])).toEqual(addressees);
     expect(tableRows(html, '出欠の集計')[2]).toEqual(['合計', '6', '1', '3', '10']);
   });

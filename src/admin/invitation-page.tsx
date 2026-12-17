@@ -165,6 +165,16 @@ export function InvitationPage({
       {alert && <p role="alert">{alert}</p>}
       {invitation.archivedAt && <p>この招待は取り消されています。URLは使えません。</p>}
 
+      <section id="answers">
+        <h2>回答</h2>
+        <AnswerStatus current={current} openedAt={invitation.openedAt} />
+        <h3>回答の代理入力</h3>
+        <p>
+          電話などで受けた返事を入れます。わかった分だけ保存できます。返信期限に関係なく保存でき、通知メールは送りません。
+        </p>
+        <ProxyForm invitationId={invitation.id} guests={proxyGuests(current)} proxy={proxy} />
+      </section>
+
       <section id="url">
         <h2>招待のURL</h2>
         <label>
@@ -198,16 +208,6 @@ export function InvitationPage({
           submitLabel="保存する"
           errors={errors}
         />
-      </section>
-
-      <section id="answers">
-        <h2>回答</h2>
-        <AnswerStatus current={current} openedAt={invitation.openedAt} />
-        <h3>回答の代理入力</h3>
-        <p>
-          電話などで受けた返事を入れます。わかった分だけ保存できます。返信期限に関係なく保存でき、通知メールは送りません。
-        </p>
-        <ProxyForm invitationId={invitation.id} guests={proxyGuests(current)} proxy={proxy} />
       </section>
 
       {archivedGuests.length > 0 && (

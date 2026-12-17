@@ -88,11 +88,15 @@ export const decode = (s: string) =>
 
 /**
  * The named fields of a form on the page, with their drawn values, as a browser would send them: the
- * form that posts to `action`, or the page's first form.
+ * form that posts to `action`; else the first form that posts back to the page itself (no action); else
+ * the page's first form.
  */
 export function formFields(html: string, action?: string): Record<string, string> {
   const forms = html.match(/<form[\s\S]*?<\/form>/g) ?? [];
-  const form = (action ? forms.find((f) => f.startsWith(`<form method="post" action="${action}"`)) : forms[0]) ?? '';
+  const form =
+    (action
+      ? forms.find((f) => f.startsWith(`<form method="post" action="${action}"`))
+      : (forms.find((f) => !/^<form[^>]*\saction=/.test(f)) ?? forms[0])) ?? '';
   const fields: Record<string, string> = {};
   for (const [, attrs = ''] of form.matchAll(/<input([^>]*)>/g)) {
     const name = /name="([^"]*)"/.exec(attrs)?.[1];

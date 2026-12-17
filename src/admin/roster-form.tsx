@@ -195,6 +195,7 @@ export function RosterFormView({
           </fieldset>
         );
       })}
+      {!isNew && <p class="form-scope">このボタンで保存するのは「宛名とゲスト」の内容だけです。</p>}
       <button type="submit" name="intent" value="add_row" formnovalidate>
         行を足す
       </button>

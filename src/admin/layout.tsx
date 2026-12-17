@@ -60,7 +60,15 @@ export function ScrollTable({ children }: { children: Child }) {
 }
 
 export function formatJst(date: Date): string {
-  return date.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
+  return date.toLocaleString('ja-JP', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
 }
 
 /** A status as a labelled pill: the words stay, the color only adds to them. */

@@ -145,6 +145,10 @@ td:first-child,
 td:last-child {
   white-space: normal;
 }
+/* On a phone the addressee column keeps a readable width instead of wrapping every two characters. */
+td:first-child {
+  min-width: 9em;
+}
 th.num,
 td.num {
   text-align: right;
@@ -305,4 +309,18 @@ main[data-page="invitation"] > section h2 {
   #roster fieldset:has(input[name$=".name"]) > input[type="hidden"] {
     grid-column: 1 / -1;
   }
+}
+
+/* Which form a button saves, said next to it: the page holds two separate forms. */
+.form-scope {
+  font-size: 0.85rem;
+  color: var(--pico-muted-color);
+  margin-bottom: 0.5rem;
+}
+
+/* Proxy answers: hide a guest's allergy and meal fields until 出席 is chosen (CSS only, no script). */
+form
+  fieldset:has(input[name$=".attendance"][value="yes"]:not(:checked))
+  :is(label:has(textarea[name$=".allergy"]), small[id$=".allergy-hint"], fieldset:has(input[name$=".kidsMeal"])) {
+  display: none;
 }
