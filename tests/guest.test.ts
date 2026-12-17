@@ -54,6 +54,37 @@ const rowCounts = async () =>
   )[0];
 const attr = (html: string, pattern: RegExp) => pattern.exec(html)?.[1];
 
+/** What a visitor reads: the title and the body's text, without the markup. */
+const shown = (html: string) => ({
+  title: attr(html, /<title>([^<]*)<\/title>/),
+  text: (attr(html, /<body[^>]*>([\s\S]*)<\/body>/) ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim(),
+});
+
+describe('the closed garden', () => {
+  it('greets / with a 200 that sends the visitor to their invitation', async () => {
+    const response = await guest('/');
+
+    expect(response.status).toBe(200);
+    expect(shown(await response.text())).toEqual({
+      title: 'The Garden',
+      text: 'The Garden its doors open from your invitation この庭の扉は、招待状からひらきます。 お手元に届いたURLからお越しください。',
+    });
+  });
+
+  it('answers any other path with a 404 that asks the visitor to check their URL', async () => {
+    const response = await guest('/nope');
+
+    expect(response.status).toBe(404);
+    expect(shown(await response.text())).toEqual({
+      title: 'The Garden',
+      text: 'Not Found no door opens here お探しのページは見つかりませんでした。 お手元に届いたURLをお確かめください。',
+    });
+  });
+});
+
 describe('the guest page', () => {
   it.each([
     ['an unknown token', async () => ({ token: newToken() })],
