@@ -124,6 +124,34 @@ describe('check-pii --staged', () => {
     expect(output).not.toContain('d.ts');
   });
 
+  it('refuses a binary file under .remember/ and data files, whatever they hold', () => {
+    const dir = repoWithStaged({
+      '.remember/content/seal.webp': 'RIFF\u0000\u0000WEBP',
+      'guests.sqlite': 'SQLite format 3\u0000',
+      'roster.xlsx': 'PK\u0003\u0004',
+    });
+
+    const { status, output } = checkStaged(dir);
+
+    expect(status).not.toBe(0);
+    expect(output).toContain('.remember/content/seal.webp: this file never belongs in git');
+    expect(output).toContain('guests.sqlite: this file never belongs in git');
+    expect(output).toContain('roster.xlsx: this file never belongs in git');
+  });
+
+  it("still finds a name inside a binary file, but not initials that turn up in an image's bytes", () => {
+    const dir = repoWithStaged({
+      'dump.bin': `\u0000\u0001${couple.groom.ja}\u0000`,
+      'photo.jpg': `\u0000\u00ff${couple.monogram}\u0000`,
+    });
+
+    const { status, output } = checkStaged(dir, { INVITATION_CONTENT: exampleContent });
+
+    expect(status).not.toBe(0);
+    expect(output).toContain(`dump.bin: ${couple.groom.ja}`);
+    expect(output).not.toContain('photo.jpg');
+  });
+
   it('reads the content file path from the untracked .env', () => {
     const dir = repoWithStaged({ 'README.md': `# ${couple.bride.ja}` });
     write(dir, { '.env': `INVITATION_CONTENT="${exampleContent}"\n` });

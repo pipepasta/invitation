@@ -18,7 +18,8 @@ import { parse } from 'yaml';
 
 const PRIVATE_CONTENT = '.remember/content/invitation.yaml';
 const DEFAULT_DIRS = ['.cloudflare/output/v1/workers/default/assets', 'dist/client'];
-const NEVER_COMMIT = [/^\.env(\..*)?$/, /(^|\/)\.remember\//];
+// Secrets, the private notes, and data files that would hold guest rows.
+const NEVER_COMMIT = [/^\.env(\..*)?$/, /(^|\/)\.remember\//, /\.(sqlite3?|db|xlsx?|numbers)$/i];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 // Domains reserved for documentation and tests (RFC 2606, RFC 6761).
 const RESERVED_DOMAIN = /(^|\.)(example\.(com|net|org)|example|test|invalid|localhost)$/i;
@@ -108,13 +109,17 @@ function filesToCheck() {
 const content = contentFile();
 if (!content && !inRepo) fail('set INVITATION_CONTENT to the content file the build used.');
 const patterns = content ? privatePatterns(content) : [];
-// Images and other binary files hold no readable text; a short term such as initials can turn up in
-// their bytes by chance.
-const files = filesToCheck().filter(([, text]) => !text.includes('\u0000'));
+const files = filesToCheck();
+// In a binary file (an image, a database) a short ASCII term such as the initials can turn up in the
+// bytes by chance, so only that kind of term is skipped there. Every other check still runs on it.
+const isShortAscii = (term) => term.length <= 3 && /^[\x20-\x7e]+$/.test(term);
 
 const hits = files.flatMap(([path, text]) => [
   ...(inRepo && NEVER_COMMIT.some((rule) => rule.test(path)) ? [`${path}: this file never belongs in git`] : []),
-  ...patterns.filter(({ regex }) => regex.test(text)).map(({ term }) => `${path}: ${term}`),
+  ...patterns
+    .filter(({ term }) => !(text.includes('\u0000') && isShortAscii(term)))
+    .filter(({ regex }) => regex.test(text))
+    .map(({ term }) => `${path}: ${term}`),
   ...(inRepo
     ? [...text.matchAll(EMAIL)]
         .map(([address]) => address)
