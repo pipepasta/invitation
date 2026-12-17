@@ -58,15 +58,24 @@ h3,
 p {
   text-wrap: pretty;
 }
+/*
+ * The garden, sized to the screen with the browser bars collapsed (lvh), a height that stays put
+ * while the bars slide, so cover does not rescale it as the guest scrolls. Without lvh, inset fills the screen.
+ */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
+  height: 100lvh;
   z-index: -1;
   background: var(--garden), var(--table);
 }
 main {
   overflow-x: clip;
+}
+/* Until the envelope opens, the page waits unseen behind it; the envelope screen shows the garden above. */
+.js:not(.landed) main {
+  visibility: hidden;
 }
 .foil {
   display: inline-block;
@@ -107,7 +116,6 @@ summary:focus-visible {
   place-items: end center;
   padding-bottom: max(96px, 11vh);
   overflow: hidden;
-  background: var(--garden), var(--table);
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
