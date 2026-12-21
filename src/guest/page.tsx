@@ -15,7 +15,7 @@ import {
 } from './format';
 import { images } from './images';
 
-const FONTS =
+export const FONTS =
   'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500' +
   '&family=Pinyon+Script&family=Shippori+Mincho:wght@400;500&display=swap';
 
