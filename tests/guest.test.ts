@@ -70,7 +70,7 @@ describe('the closed garden', () => {
     expect(response.status).toBe(200);
     expect(shown(await response.text())).toEqual({
       title: 'The Garden',
-      text: 'The Garden its doors open from your invitation この庭の扉は、招待状からひらきます。 お手元に届いたURLからお越しください。',
+      text: 'The Garden a garden kept for invited guests 招待状をお届けした方のための庭です。 お手元に届いたURLからお越しください。',
     });
   });
 
