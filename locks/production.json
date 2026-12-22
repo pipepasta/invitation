@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "source": {
+    "account_id": "c59ca92db477a1c3a3ba2c958769e1be",
+    "name": "invitation",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [
+      {
+        "pattern": "invite.pipepasta.com",
+        "custom_domain": true
+      }
+    ]
+  },
+  "resolved": {
+    "account_id": "c59ca92db477a1c3a3ba2c958769e1be",
+    "name": "invitation",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [
+      {
+        "pattern": "invite.pipepasta.com",
+        "custom_domain": true
+      }
+    ],
+    "send_email": [
+      {
+        "name": "SEND_EMAIL"
+      }
+    ],
+    "vars": {
+      "__VOID_EMAIL_FROM": "RSVP <notify@invite.pipepasta.com>"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "invitation-db",
+        "database_id": "1985d6e9-8744-4c6d-9ef2-43aff028c5f8",
+        "migrations_dir": "./db/migrations"
+      }
+    ]
+  },
+  "text": "{\n  \"account_id\": \"c59ca92db477a1c3a3ba2c958769e1be\",\n  \"name\": \"invitation\",\n  \"workers_dev\": false,\n  \"preview_urls\": false,\n  \"routes\": [\n    {\n      \"pattern\": \"invite.pipepasta.com\",\n      \"custom_domain\": true\n    }\n  ],\n  \"send_email\": [\n    {\n      \"name\": \"SEND_EMAIL\"\n    }\n  ],\n  \"vars\": {\n    \"__VOID_EMAIL_FROM\": \"RSVP <notify@invite.pipepasta.com>\"\n  },\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"invitation-db\",\n      \"database_id\": \"1985d6e9-8744-4c6d-9ef2-43aff028c5f8\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ]\n}\n"
+}
