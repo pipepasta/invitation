@@ -12,8 +12,8 @@ const targets = {
   production: {
     worker: 'invitation',
     host: 'invite.pipepasta.com',
-    accessTeamDomain: '',
-    accessAud: '',
+    accessTeamDomain: 'dawn-smoke-9a16.cloudflareaccess.com',
+    accessAud: '1520975fa0baea8efb079dc7a88f91415cae7a6061680e91e8b8dd9a9eaa11fe',
     emailFrom: 'RSVP <notify@invite.pipepasta.com>',
     subjectPrefix: '',
   },
