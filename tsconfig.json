@@ -13,5 +13,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "void/env"]
   },
-  "include": ["src", "routes", "db", "tests", "scripts", "*.ts"]
+  "include": ["src", "routes", "middleware", "db", "tests", "scripts", "*.ts"]
 }
