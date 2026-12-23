@@ -1,6 +1,6 @@
-// Every image of the guest screen except the seal, which comes from the content file. The client
-// entry imports this module, so the client build emits each image under a content-hashed name; the
-// server page imports it too and gets the same names for its HTML.
+// The site icons and every image of the guest screen except the seal, which comes from the content
+// file. The client entry imports this module, so the client build emits each image under a
+// content-hashed name; the server pages import it too and get the same names for their HTML.
 import card from './assets/ai/card.webp';
 import blackberry from './assets/bosch/blackberry.webp';
 import cherries from './assets/bosch/cherries.webp';
@@ -23,9 +23,13 @@ import wingRight from './assets/bosch/wing-right.webp';
 import envFlap from './assets/env-flap.webp';
 import envFlapBack from './assets/env-flap-back.webp';
 import envPocket from './assets/env-pocket.webp';
+import appleTouchIcon from './assets/icons/apple-touch-icon.png';
+// ?no-inline: small enough that Vite would turn it into a data URL otherwise.
+import favicon from './assets/icons/favicon.png?no-inline';
 import paperCard from './assets/paper-card.jpg';
 
 export const images = {
+  appleTouchIcon,
   blackberry,
   card,
   cherries,
@@ -33,6 +37,7 @@ export const images = {
   envFlap,
   envFlapBack,
   envPocket,
+  favicon,
   frame,
   garden,
   giraffe,

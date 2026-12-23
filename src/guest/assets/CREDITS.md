@@ -34,3 +34,7 @@
 | bosch/wing-left.webp                                                                       | 扉の内側・左：楽園の泉、キリン、ゾウ、ユニコーン                                                  |
 | bosch/wing-right.webp                                                                      | 扉の内側・右：地獄の代わりに夕暮れの庭（三日月、塔のフクロウ、ヤツガシラ、カワセミ、イチゴ）      |
 | bosch/frame.webp                                                                           | 金箔の額縁。CSS の border-image で、角を保ったまま辺だけ伸ばして使う                              |
+
+## サイトのアイコン（icons/）
+
+bosch/strawberry.webp から `uv run scripts/icons.py` で作ります。

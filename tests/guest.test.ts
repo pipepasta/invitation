@@ -85,6 +85,27 @@ describe('the closed garden', () => {
   });
 });
 
+describe('the site icon', () => {
+  it('is the same on the garden, the 404 page, the invitation and the admin screens', async () => {
+    const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const icons = async (response: Response) =>
+      [...(await response.text()).matchAll(/<link rel="(icon|apple-touch-icon)"[^>]*href="([^"]*)"/g)].map((m) => [
+        m[1],
+        m[2],
+      ]);
+
+    const garden = await icons(await guest('/'));
+
+    expect(garden).toEqual([
+      ['icon', expect.stringMatching(/\/favicon\.png/)],
+      ['apple-touch-icon', expect.stringMatching(/\/apple-touch-icon\.png/)],
+    ]);
+    expect(await icons(await guest('/nope'))).toEqual(garden);
+    expect(await icons(await guest(`/i/${token}`))).toEqual(garden);
+    expect(await icons(await app.request('/admin'))).toEqual(garden);
+  });
+});
+
 describe('the guest page', () => {
   it.each([
     ['an unknown token', async () => ({ token: newToken() })],

@@ -14,6 +14,7 @@ import {
   weekdayJa,
 } from './format';
 import { images } from './images';
+import { SiteIcons } from './site-icons';
 
 export const FONTS =
   'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500' +
@@ -73,6 +74,7 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
           <title>{title}</title>
+          <SiteIcons />
           <meta property="og:title" content={title} />
           <meta property="og:description" content={og.description} />
           <meta property="og:type" content="website" />

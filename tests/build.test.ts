@@ -86,9 +86,10 @@ describe('build', { timeout: 120_000 }, () => {
       .join('\n');
     const emitted = new Set(filesIn(join(clientAssets, 'assets')).map((f) => basename(f)));
 
-    const referenced = new Set([...server.matchAll(/\/assets\/([\w-]+\.(?:webp|jpg|svg))/g)].map((m) => m[1]));
+    const referenced = new Set([...server.matchAll(/\/assets\/([\w-]+\.(?:webp|jpg|png|svg))/g)].map((m) => m[1]));
 
     expect([...referenced].filter((name) => name?.startsWith('seal-'))).toHaveLength(1);
+    expect([...referenced].filter((name) => name?.endsWith('.png'))).toHaveLength(2);
     expect(referenced.size).toBeGreaterThanOrEqual(19);
     expect([...referenced].filter((name) => !emitted.has(name ?? ''))).toEqual([]);
   });
