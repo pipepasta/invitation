@@ -3,6 +3,7 @@ import { raw } from 'void/html';
 import { images } from './images';
 import css from './notice.css?raw';
 import { FONTS } from './page';
+import { SiteIcons } from './site-icons';
 
 // Anyone can open these, so they never name the couple, the date or the venue.
 const NOTICES = {
@@ -59,6 +60,7 @@ export function showNotice(c: CloudContext, kind: NoticeKind) {
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
           <meta name="theme-color" content="#1b1e1a" />
           <title>The Garden</title>
+          <SiteIcons />
           <link rel="preload" as="image" href={images.triptychClosed} />
           <link rel="preload" as="image" href={images.frame} />
           <link rel="preconnect" href="https://fonts.googleapis.com" />

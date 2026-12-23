@@ -1,6 +1,7 @@
 import { raw } from 'void/html';
 import type { Child } from 'void/jsx';
 import type { InvitationStatus } from '../domain/status';
+import { SiteIcons } from '../guest/site-icons';
 import { statusLabels } from './answer-view';
 
 /**
@@ -26,6 +27,7 @@ export function Layout({
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>{`${title}｜管理画面`}</title>
+          <SiteIcons />
           <link rel="stylesheet" href="/assets/pico-2.1.1.classless.min.css" />
           <link rel="stylesheet" href="/admin.css" />
         </head>
