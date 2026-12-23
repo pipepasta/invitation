@@ -40,9 +40,8 @@ export default defineConfig({
   routing: {
     isr: false,
     headers: {
-      '/*': ['X-Robots-Tag: noindex, nofollow', 'Referrer-Policy: no-referrer', 'Cache-Control: private, no-store'],
-      // Vite names everything under /assets/ by content hash, so a URL never changes meaning. The last match wins.
-      '/assets/*': ['Cache-Control: public, max-age=31536000, immutable'],
+      // Cache-Control is in middleware/01.cache-control.ts: a rule here would override it.
+      '/*': ['X-Robots-Tag: noindex, nofollow', 'Referrer-Policy: no-referrer'],
     },
   },
   worker: {

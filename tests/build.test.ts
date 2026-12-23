@@ -115,7 +115,7 @@ describe('build', { timeout: 120_000 }, () => {
     }
   });
 
-  it('lets browsers keep hashed assets but never pages', async () => {
+  it('lets browsers keep hashed assets but never pages or a missing asset', async () => {
     expect(viteBuild(exampleEnv).status).toBe(0);
     const port = await new Promise<number>((done) => {
       const probe = createServer().listen(0, () => {
@@ -141,6 +141,10 @@ describe('build', { timeout: 120_000 }, () => {
         expect((await get(path)).headers.get('cache-control'), path).toBe('private, no-store');
       }
       expect((await get(`/assets/${asset}`)).headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      // Right after a deploy an asset can be missing for a moment; a browser must ask for it again.
+      const missing = await get('/assets/missing-00000000.webp');
+      expect(missing.status).toBe(404);
+      expect(missing.headers.get('cache-control')).toBe('private, no-store');
     } finally {
       preview.kill();
     }
