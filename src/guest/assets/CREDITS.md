@@ -22,19 +22,21 @@
 
 ヒエロニムス・ボス『快楽の園』の色使いと、かわいい動物・果物に着想を得て生成しました（人物・裸体・地獄の描写は含めない指定）。
 
-| ファイル                                                                                   | 内容                                                                                              |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| bosch/garden-blue.webp                                                                     | 背景：楽園パネルの色使いの風景に、青い建物（球体と尖塔）を加えたもの（人物なし）                  |
-| bosch/liner.webp                                                                           | 封筒の内張りの柄（イチゴ・サクランボ・小鳥・ピンクの泉）                                          |
-| bosch/venue.webp                                                                           | 会場カードの挿絵（イメージ）                                                                      |
-| bosch/unicorn.webp、giraffe.webp、elephant.webp、owl.webp、goldfinch.webp、kingfisher.webp | 動物と鳥のステッカー                                                                              |
-| bosch/strawberry.webp、cherries.webp、blackberry.webp、hoopoe.webp                         | 果物と小鳥のステッカー                                                                            |
-| bosch/kingfisher-flight.webp                                                               | 飛ぶカワセミの羽ばたき3コマ（上げる・中ほど・下げる）。くちばしの先をそろえて横1列に並べた        |
-| bosch/orb-rabbits.webp                                                                     | 透明な球体。中に寄り添う2匹の白いウサギ（絵の中の恋人たちの代わり）                               |
-| bosch/triptych-closed.webp                                                                 | トップと404の、閉じた三連祭壇画の外側：灰色の単色で描いた玻璃球の中の世界（神の姿は含めない指定） |
-| bosch/wing-left.webp                                                                       | 扉の内側・左：楽園の泉、キリン、ゾウ、ユニコーン                                                  |
-| bosch/wing-right.webp                                                                      | 扉の内側・右：地獄の代わりに夕暮れの庭（三日月、塔のフクロウ、ヤツガシラ、カワセミ、イチゴ）      |
-| bosch/frame.webp                                                                           | 金箔の額縁。CSS の border-image で、角を保ったまま辺だけ伸ばして使う                              |
+| ファイル                                                                                   | 内容                                                                                                               |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| bosch/garden-blue.webp                                                                     | 背景：楽園パネルの色使いの風景に、青い建物（球体と尖塔）を加えたもの（人物なし）                                   |
+| bosch/liner.webp                                                                           | 封筒の内張りの柄（イチゴ・サクランボ・小鳥・ピンクの泉）                                                           |
+| bosch/venue.webp                                                                           | 会場カードの挿絵（イメージ）                                                                                       |
+| bosch/venue-base.webp、venue-boat.webp、venue-bird-1〜3.webp、venue-light.webp             | bosch/venue.webp を `uv run scripts/venue.py` で切り分けた、動かすための部品（舟と鳥を消した絵、舟、鳥、窓の灯り） |
+| bosch/unicorn.webp、giraffe.webp、elephant.webp、owl.webp、goldfinch.webp、kingfisher.webp | 動物と鳥のステッカー                                                                                               |
+| bosch/strawberry.webp、cherries.webp、blackberry.webp、hoopoe.webp                         | 果物と小鳥のステッカー                                                                                             |
+| bosch/orange.webp、pomegranate.webp、grapes.webp、fig.webp、pear.webp、peach.webp          | 当日のご案内の蔓に実る果物                                                                                         |
+| bosch/kingfisher-flight.webp                                                               | 飛ぶカワセミの羽ばたき3コマ（上げる・中ほど・下げる）。くちばしの先をそろえて横1列に並べた                         |
+| bosch/orb-rabbits.webp                                                                     | 透明な球体。中に寄り添う2匹の白いウサギ（絵の中の恋人たちの代わり）                                                |
+| bosch/triptych-closed.webp                                                                 | トップと404の、閉じた三連祭壇画の外側：灰色の単色で描いた玻璃球の中の世界（神の姿は含めない指定）                  |
+| bosch/wing-left.webp                                                                       | 扉の内側・左：楽園の泉、キリン、ゾウ、ユニコーン                                                                   |
+| bosch/wing-right.webp                                                                      | 扉の内側・右：地獄の代わりに夕暮れの庭（三日月、塔のフクロウ、ヤツガシラ、カワセミ、イチゴ）                       |
+| bosch/frame.webp                                                                           | 金箔の額縁。CSS の border-image で、角を保ったまま辺だけ伸ばして使う                                               |
 
 ## サイトのアイコン（icons/）
 

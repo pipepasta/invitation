@@ -39,9 +39,9 @@ function recordOpen(stage: HTMLElement) {
   }
 }
 
-/** Scrolls to the reply card, and again once the web fonts have settled the layout, unless the guest scrolled. */
-function landOnReplyCard() {
-  const card = document.getElementById('rsvp');
+/** Scrolls to the reply card, or to today's guide on the day itself, and again once the web fonts have settled the layout, unless the guest scrolled. */
+function landOnReturn() {
+  const card = document.getElementById('today') ?? document.getElementById('rsvp');
   if (!card) return;
   card.scrollIntoView({ block: 'start' });
   const at = scrollY;
@@ -132,7 +132,7 @@ export function startOpening(
   // A return visit: the head script has already left the envelope closed and out of the way.
   const url = stage.dataset.openedUrl;
   if (url) navigator.sendBeacon(url);
-  landOnReplyCard();
+  landOnReturn();
   if (again) again.hidden = false;
   onLanded();
 }

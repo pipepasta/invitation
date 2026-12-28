@@ -5,7 +5,8 @@ import { startGarden } from './guest/client/garden';
 import { cardInEnvelope, startOpening } from './guest/client/opening';
 import { bakePapers, type PaperKind } from './guest/client/paper';
 import { startReplyCard } from './guest/client/reply';
-import { startCountdown, startOrb } from './guest/client/scenery';
+import { startCountdown, startOrb, startToday, startVenue } from './guest/client/scenery';
+import { startVine } from './guest/client/vine';
 
 const card = document.getElementById('inv');
 if (card) {
@@ -25,4 +26,7 @@ if (card) {
   startReplyCard();
   startOrb();
   startCountdown();
+  startToday();
+  startVine();
+  startVenue();
 }
