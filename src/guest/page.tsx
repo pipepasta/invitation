@@ -2,17 +2,7 @@ import { content, sealUrl } from 'virtual:invitation-content';
 import type { RenderAssetTags } from 'void';
 import { raw } from 'void/html';
 import type { Child } from 'void/jsx';
-import {
-  calendarUrl,
-  clockTime,
-  countdown,
-  dottedDate,
-  englishDate,
-  givenName,
-  jstDay,
-  spelledTime,
-  weekdayJa,
-} from './format';
+import { clockTime, countdown, dottedDate, englishDate, givenName, jstDay, spelledTime, weekdayJa } from './format';
 import { images } from './images';
 import { SiteIcons } from './site-icons';
 
@@ -173,7 +163,7 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
                 </h2>
                 <span class="kick">ご挨拶</span>
                 {greeting.paragraphs.map((p) => (
-                  <p>{p}</p>
+                  <p>{p.split(/([ \n])/).map((part, i) => (i % 2 ? part : <span class="phrase">{part}</span>))}</p>
                 ))}
                 <p class="sign">
                   {greeting.dateLine}
@@ -208,9 +198,6 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
                     </li>
                   ))}
                 </ol>
-                <a class="btn" href={calendarUrl(content)} target="_blank" rel="noopener">
-                  Googleカレンダーに登録
-                </a>
               </article>
 
               <article class="sheet venue" data-seed="23">

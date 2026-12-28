@@ -662,6 +662,10 @@ summary:focus-visible {
   line-height: 2.25;
   white-space: pre-line;
 }
+/* A greeting line too long for the card breaks at the spaces in its text before anywhere else. */
+.msg .phrase {
+  display: inline-block;
+}
 .sign {
   margin-top: 1.8em !important;
   color: var(--mute);

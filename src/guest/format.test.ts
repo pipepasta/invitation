@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Content } from '../content/schema';
 import { parseDeadline } from '../domain/deadline';
-import {
-  calendarUrl,
-  clockTime,
-  countdown,
-  dottedDate,
-  englishDate,
-  givenName,
-  replyByLine,
-  spelledTime,
-} from './format';
+import { clockTime, countdown, dottedDate, englishDate, givenName, replyByLine, spelledTime } from './format';
 
 describe('dates', () => {
   // 2026-12-16 was a Wednesday.
@@ -56,26 +46,8 @@ describe('times', () => {
   });
 });
 
-describe('names and links', () => {
+describe('names', () => {
   it('takes the given name from an English name', () => {
     expect(givenName('Taro Kakuu')).toBe('Taro');
-  });
-
-  it('links Google Calendar to the event times in UTC and the venue', () => {
-    const content = {
-      couple: { groom: { en: 'Taro Kakuu' }, bride: { en: 'Hanako Kakuu' } },
-      event: { startsAt: '2026-12-16T11:00:00+09:00', endsAt: '2026-12-16T15:00:00+09:00' },
-      venue: { nameJa: '見本チャペル', address: '架空県架空市1-2-3' },
-    } as Content;
-
-    const url = new URL(calendarUrl(content));
-
-    expect(url.origin + url.pathname).toBe('https://calendar.google.com/calendar/render');
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      action: 'TEMPLATE',
-      text: 'Taro & Hanako Wedding',
-      dates: '20261216T020000Z/20261216T060000Z',
-      location: '見本チャペル 架空県架空市1-2-3',
-    });
   });
 });
