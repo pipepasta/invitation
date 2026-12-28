@@ -5,20 +5,31 @@ import card from './assets/ai/card.webp';
 import blackberry from './assets/bosch/blackberry.webp';
 import cherries from './assets/bosch/cherries.webp';
 import elephant from './assets/bosch/elephant.webp';
+import fig from './assets/bosch/fig.webp';
 import frame from './assets/bosch/frame.webp';
 import garden from './assets/bosch/garden-blue.webp';
 import giraffe from './assets/bosch/giraffe.webp';
 import goldfinch from './assets/bosch/goldfinch.webp';
+import grapes from './assets/bosch/grapes.webp';
 import hoopoe from './assets/bosch/hoopoe.webp';
 import kingfisher from './assets/bosch/kingfisher.webp';
 import kingfisherFlight from './assets/bosch/kingfisher-flight.webp';
 import liner from './assets/bosch/liner.webp';
+import orange from './assets/bosch/orange.webp';
 import orbRabbits from './assets/bosch/orb-rabbits.webp';
 import owl from './assets/bosch/owl.webp';
+import peach from './assets/bosch/peach.webp';
+import pear from './assets/bosch/pear.webp';
+import pomegranate from './assets/bosch/pomegranate.webp';
 import strawberry from './assets/bosch/strawberry.webp';
 import triptychClosed from './assets/bosch/triptych-closed.webp';
 import unicorn from './assets/bosch/unicorn.webp';
-import venue from './assets/bosch/venue.webp';
+import venueBase from './assets/bosch/venue-base.webp';
+import venueBird1 from './assets/bosch/venue-bird-1.webp';
+import venueBird2 from './assets/bosch/venue-bird-2.webp';
+import venueBird3 from './assets/bosch/venue-bird-3.webp';
+import venueBoat from './assets/bosch/venue-boat.webp';
+import venueLight from './assets/bosch/venue-light.webp';
 import wingLeft from './assets/bosch/wing-left.webp';
 import wingRight from './assets/bosch/wing-right.webp';
 import envFlap from './assets/env-flap.webp';
@@ -39,21 +50,32 @@ export const images = {
   envFlapBack,
   envPocket,
   favicon,
+  fig,
   frame,
   garden,
   giraffe,
   goldfinch,
+  grapes,
   hoopoe,
   kingfisher,
   kingfisherFlight,
   liner,
   orbRabbits,
+  orange,
   owl,
   paperCard,
+  peach,
+  pear,
+  pomegranate,
   strawberry,
   triptychClosed,
   unicorn,
-  venue,
+  venueBase,
+  venueBird1,
+  venueBird2,
+  venueBird3,
+  venueBoat,
+  venueLight,
   wingLeft,
   wingRight,
 };

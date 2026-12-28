@@ -83,6 +83,25 @@ export function givenName(english: string): string {
   return english.trim().split(/\s+/)[0] ?? english;
 }
 
+/** Whether an instant falls on a YYYY-MM-DD date in Japan. */
+export function isOnDay(now: Date, date: string): boolean {
+  const start = Date.parse(`${date}T00:00:00+09:00`);
+  return now.getTime() >= start && now.getTime() < start + 24 * 60 * 60 * 1000;
+}
+
+/** Which of the day's HH:MM times comes next, by position; the number of times once all have started. */
+export function nextInDay(now: Date, date: string, times: readonly string[]): number {
+  const next = times.findIndex((time) => now.getTime() < Date.parse(`${date}T${time}:00+09:00`));
+  return next === -1 ? times.length : next;
+}
+
+/** Reads 2099-01-01T10:40 as that minute in Japan, or null when it is not one. */
+export function jstMinute(text: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return null;
+  const at = new Date(`${text}:00+09:00`);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
 /** Whole days, hours, minutes and seconds from now until the start; all zero once it has passed. */
 export function countdown(now: Date, at: string) {
   let rest = Math.max(0, Math.floor((Date.parse(at) - now.getTime()) / 1000));

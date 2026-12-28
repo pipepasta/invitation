@@ -120,6 +120,36 @@ describe('the guest page', () => {
     expect(await response.text()).toBe(unknown);
   });
 
+  it('ripens a different fruit beside each time of the day', async () => {
+    const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+
+    const html = await (await guest(`/i/${token}`)).text();
+
+    const fruits = [...html.matchAll(/<span class="dm">\s*<img src="([^"]+)"/g)].map((m) => m[1]);
+    expect(fruits).toHaveLength(3);
+    expect(new Set(fruits).size).toBe(fruits.length);
+  });
+
+  it('shows the next step of the day in place of the countdown when a preview asks for that day', async () => {
+    const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+
+    const html = await (await guest(`/i/${token}?preview=1&at=2099-01-01T10:45`)).text();
+
+    expect(html).toContain('id="today"');
+    expect(html).not.toContain('data-until');
+    const shownSteps = [...html.matchAll(/<div class="step"( hidden(?:="[^"]*")?)? data-step[^>]*>([\s\S]*?)<\/div>/g)];
+    expect(shownSteps.filter((step) => !step[1]).map((step) => step[2])).toEqual([expect.stringContaining('挙式')]);
+  });
+
+  it('keeps to the real time for a guest who adds the preview time to their own URL', async () => {
+    const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+
+    const html = await (await guest(`/i/${token}?at=2099-01-01T10:45`)).text();
+
+    expect(html).not.toContain('id="today"');
+    expect(html).toContain('data-until');
+  });
+
   it('writes nothing when fetched, as a link preview crawler would', async () => {
     const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
 

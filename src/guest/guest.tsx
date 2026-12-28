@@ -10,7 +10,7 @@ import { missingRequired } from '../domain/required';
 import { invitationStatus } from '../domain/status';
 import { notifyReply } from '../notify/send';
 import { applyAnswerChange, changeSetSaved, type GuestInvitation, loadByToken } from '../store/answer-store';
-import { replyByLine } from './format';
+import { jstMinute, replyByLine } from './format';
 import { GuestPage } from './page';
 import { type CardGuest, type CardState, ReplyCard } from './reply-card';
 
@@ -35,14 +35,21 @@ function currentCard(loaded: GuestInvitation, now: Date, edit: boolean): CardSta
   return { kind: 'form', values, errors: [], missing: status === 'partial' ? missing : [] };
 }
 
-type RenderOptions = { now: Date; status?: 200 | 400 | 409; envelope?: boolean; preview?: boolean; stamp?: Stamp };
+type RenderOptions = {
+  now: Date;
+  status?: 200 | 400 | 409;
+  envelope?: boolean;
+  preview?: boolean;
+  pretend?: boolean;
+  stamp?: Stamp;
+};
 
 function renderPage(
   c: CloudContext,
   assetTags: RenderAssetTags,
   loaded: GuestInvitation,
   state: CardState,
-  { now, status = 200, envelope = true, preview = false, stamp = freshStamp(loaded) }: RenderOptions,
+  { now, status = 200, envelope = true, preview = false, pretend = false, stamp = freshStamp(loaded) }: RenderOptions,
 ) {
   return c.html(
     <GuestPage
@@ -51,6 +58,7 @@ function renderPage(
       invitation={loaded.invitation}
       envelope={envelope}
       preview={preview}
+      pretend={pretend}
       now={now}
     >
       <ReplyCard
@@ -67,14 +75,18 @@ function renderPage(
   );
 }
 
-/** GET /i/:token. Writes nothing: link preview crawlers fetch it too. Null when the token is not live. */
+/**
+ * GET /i/:token. Writes nothing: link preview crawlers fetch it too. Null when the token is not live.
+ * A preview can add at=2099-01-01T10:40 to show the page as it looks at that minute in Japan.
+ */
 export async function showInvitation(c: CloudContext, assetTags: RenderAssetTags, token: string) {
   const loaded = await loadByToken(db, token);
   if (!loaded) return null;
-  const now = new Date();
   const preview = c.req.query('preview') === '1';
+  const at = preview ? jstMinute(c.req.query('at') ?? '') : null;
+  const now = at ?? new Date();
   const state = preview ? { kind: 'preview' as const } : currentCard(loaded, now, c.req.query('edit') !== undefined);
-  return renderPage(c, assetTags, loaded, state, { now, preview });
+  return renderPage(c, assetTags, loaded, state, { now, preview, pretend: at !== null });
 }
 
 /** How many of the guests attend and decline once the submission is saved; a guest's reply answers every one. */

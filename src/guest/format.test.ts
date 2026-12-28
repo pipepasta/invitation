@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { parseDeadline } from '../domain/deadline';
-import { clockTime, countdown, dottedDate, englishDate, givenName, replyByLine, spelledTime } from './format';
+import {
+  clockTime,
+  countdown,
+  dottedDate,
+  englishDate,
+  givenName,
+  isOnDay,
+  jstMinute,
+  nextInDay,
+  replyByLine,
+  spelledTime,
+} from './format';
 
 describe('dates', () => {
   // 2026-12-16 was a Wednesday.
@@ -49,5 +60,31 @@ describe('times', () => {
 describe('names', () => {
   it('takes the given name from an English name', () => {
     expect(givenName('Taro Kakuu')).toBe('Taro');
+  });
+
+  it.each([
+    ['2098-12-31T14:59:59Z', false],
+    ['2098-12-31T15:00:00Z', true],
+    ['2099-01-01T14:59:59Z', true],
+    ['2099-01-01T15:00:00Z', false],
+  ])('reads %s against 1 January in Japan as %s', (now, onDay) => {
+    expect(isOnDay(new Date(now), '2099-01-01')).toBe(onDay);
+  });
+
+  it.each([
+    ['09:00', 0],
+    ['10:29', 0],
+    ['10:30', 1],
+    ['11:30', 2],
+    ['14:00', 3],
+  ])('at %s on the day, points at step %i of the schedule', (time, step) => {
+    const now = new Date(`2099-01-01T${time}:00+09:00`);
+
+    expect(nextInDay(now, '2099-01-01', ['10:30', '11:00', '12:00'])).toBe(step);
+  });
+
+  it('reads a minute in Japan and nothing else', () => {
+    expect(jstMinute('2099-01-01T10:40')).toEqual(new Date('2099-01-01T01:40:00Z'));
+    expect(['', '2099-01-01', '2027-13-01T10:40', 'tomorrow'].map(jstMinute)).toEqual([null, null, null, null]);
   });
 });

@@ -1,5 +1,6 @@
-// The rabbits' orb and the countdown.
-import { countdown } from '../format';
+// The rabbits' orb, the venue painting, the countdown and what takes its place on the day.
+import { countdown, nextInDay } from '../format';
+import { now } from './clock';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -47,7 +48,7 @@ export function startCountdown() {
   const cells = { days: cell('days'), hours: cell('hours'), minutes: cell('minutes'), seconds: cell('seconds') };
   const pad = (n: number) => String(n).padStart(2, '0');
   const tick = () => {
-    const left = countdown(new Date(), until);
+    const left = countdown(now(), until);
     if (cells.days) cells.days.textContent = String(left.days);
     if (cells.hours) cells.hours.textContent = pad(left.hours);
     if (cells.minutes) cells.minutes.textContent = pad(left.minutes);
@@ -55,4 +56,36 @@ export function startCountdown() {
   };
   tick();
   setInterval(tick, 1000);
+}
+
+/** On the day, moves on to the next step of the schedule as each time comes. */
+export function startToday() {
+  const today = document.getElementById('today');
+  const { day, times } = today?.dataset ?? {};
+  if (!today || !day || !times) return;
+  const steps = [...today.querySelectorAll<HTMLElement>('[data-step]')];
+  const show = () => {
+    const next = nextInDay(now(), day, times.split(','));
+    steps.forEach((step, i) => {
+      step.hidden = i !== next;
+    });
+  };
+  show();
+  setInterval(show, 10_000);
+  document.addEventListener('visibilitychange', show);
+}
+
+/** Lights the venue's windows and sets its boat and birds moving, once the painting is seen. */
+export function startVenue() {
+  const villa = document.getElementById('villa');
+  if (!villa) return;
+  const sight = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return;
+      sight.disconnect();
+      villa.classList.add('lit');
+    },
+    { threshold: 0.6 },
+  );
+  sight.observe(villa);
 }
