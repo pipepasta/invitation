@@ -1,5 +1,3 @@
-import type { Content } from '../content/schema';
-
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
 const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -83,18 +81,6 @@ export function spelledTime(at: string): string {
 /** The first word of a name written given name first: Taro of Taro Kakuu. */
 export function givenName(english: string): string {
   return english.trim().split(/\s+/)[0] ?? english;
-}
-
-/** A Google Calendar link that adds the event with its times and place. */
-export function calendarUrl({ couple, event, venue }: Content): string {
-  const utc = (at: string) => new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, '');
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `${givenName(couple.groom.en)} & ${givenName(couple.bride.en)} Wedding`,
-    dates: `${utc(event.startsAt)}/${utc(event.endsAt)}`,
-    location: `${venue.nameJa} ${venue.address}`,
-  });
-  return `https://calendar.google.com/calendar/render?${params}`;
 }
 
 /** Whole days, hours, minutes and seconds from now until the start; all zero once it has passed. */
