@@ -78,6 +78,18 @@ describe('build', { timeout: 120_000 }, () => {
     expect(readFileSync(seals[0] ?? '')).toEqual(readFileSync(join(root, 'content.example.seal.webp')));
   });
 
+  it('keeps the portraits out of the client assets, which anyone can open', () => {
+    expect(viteBuild(exampleEnv).status).toBe(0);
+    const portraits = [1, 2, 3].map((n) => readFileSync(join(root, `content.example.portrait-${n}.webp`)));
+
+    const emitted = filesIn(clientAssets).map((f) => readFileSync(f));
+
+    expect(emitted.filter((file) => portraits.some((portrait) => portrait.equals(file)))).toEqual([]);
+    expect(emitted.filter((file) => portraits.some((p) => file.includes(p.toString('base64').slice(0, 200))))).toEqual(
+      [],
+    );
+  });
+
   it('emits every image the pages point at, under the names the server writes', () => {
     expect(viteBuild(exampleEnv).status).toBe(0);
     const server = filesIn(workerBundle)

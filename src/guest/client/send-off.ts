@@ -4,6 +4,7 @@
 import { images } from '../images';
 import { BEAK, decoded, flyingKingfisher, goldDust } from './effects';
 import { bakePapers } from './paper';
+import { type Reply, writeReply } from './slip';
 
 const html = document.documentElement;
 const template = () => document.querySelector<HTMLTemplateElement>('template#sendoff');
@@ -25,10 +26,10 @@ const within = (promise: Promise<unknown>, ms: number) =>
 const LETTER_SCALE = 0.34;
 
 /**
- * Plays the send-off for the guests who attend. `behind` runs once the page is out of sight, and
+ * Plays the send-off of a reply. `behind` runs once the page is out of sight, and
  * always runs. A tap skips to the end.
  */
-export async function sendOff(names: readonly string[], behind: () => void) {
+export async function sendOff(reply: Reply, behind: () => void) {
   prepareSendOff();
   const scene = template()?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
   if (!scene || !art || !(await within(art, 1500))) {
@@ -39,12 +40,9 @@ export async function sendOff(names: readonly string[], behind: () => void) {
   const env = part('.env');
   const card = part('.card');
   const dust = part<HTMLCanvasElement>('canvas');
-  const who = part('[data-names]');
-  for (const name of names) {
-    const line = document.createElement('span');
-    line.textContent = name;
-    who.appendChild(line);
-  }
+  const slip = part('[data-slip]');
+  // The lines are there from the start, unseen, and the pen writes them once the card is in view.
+  writeReply(slip, reply);
 
   let skip = () => {};
   const skipped = new Promise<void>((done) => {
@@ -75,8 +73,8 @@ export async function sendOff(names: readonly string[], behind: () => void) {
     await wait(650);
     change();
     await wait(450);
-    scene.classList.add('ticked');
-    await wait(780);
+    scene.classList.add('writing');
+    await wait(1700 + (reply.message ? 700 : 0));
     scene.classList.add('tucked');
     await wait(800);
     scene.classList.add('closed');

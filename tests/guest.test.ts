@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmailTestHarness, type EmailTestHarness } from 'void/email/testing';
 import { newId, newToken } from '../src/admin/ids';
@@ -252,6 +253,41 @@ describe('the guest page', () => {
   });
 });
 
+describe('the portraits of the couple', () => {
+  const portraitsIn = (html: string) =>
+    [...html.matchAll(/src="(\/i\/[^"]+\/portraits\/[^"]+)"/g)].map((m) => m[1] ?? '');
+
+  // What a browser says when an <img> asks.
+  const image = (path: string) => guest(path, { headers: { Accept: 'image/webp,*/*', 'Sec-Fetch-Dest': 'image' } });
+
+  it('come in the order of the content file, for the guest alone to keep', async () => {
+    const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const paths = portraitsIn(await (await guest(`/i/${token}`)).text());
+
+    expect(paths).toHaveLength(3);
+    for (const [i, path] of paths.entries()) {
+      const response = await image(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('image/webp');
+      expect(response.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(readFileSync(`content.example.portrait-${i + 1}.webp`));
+    }
+  });
+
+  it('open to nobody without a live invitation', async () => {
+    const live = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    const gone = await invitation([{ name: '試験 花子', kind: 'adult' }], { archived: true });
+    const [path = ''] = portraitsIn(await (await guest(`/i/${live.token}`)).text());
+
+    for (const token of [gone.token, newToken()]) {
+      const response = await image(path.replace(live.token, token));
+      expect(response.status).toBe(404);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    }
+    expect((await image(`/i/${live.token}/portraits/portrait-0000000000.webp`)).status).toBe(404);
+  });
+});
+
 describe('recording the open', () => {
   it('sets opened_at on the first tap and keeps it on later ones', async () => {
     const { token } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
@@ -341,7 +377,7 @@ describe('sending the reply card', () => {
     expect(html).toContain('当日お会いできるのを楽しみにしています');
   });
 
-  it('names only the guests who attend for the send-off', async () => {
+  it('asks for a send-off as long as someone attends', async () => {
     const { token, guestIds } = await invitation([
       { name: '試験 太郎', kind: 'adult' },
       { name: '試験 花子', kind: 'adult' },
@@ -358,10 +394,10 @@ describe('sending the reply card', () => {
 
     const html = await (await guest(`/i/${token}`)).text();
 
-    expect(attr(html, /data-attending="([^"]*)"/)?.split('\n')).toEqual(['試験 太郎', '試験 次郎']);
+    expect(html).toContain('data-attending');
   });
 
-  it('thanks guests who all decline quietly, with nobody named for a send-off', async () => {
+  it('thanks guests who all decline quietly, without a send-off', async () => {
     const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
     await send(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
 

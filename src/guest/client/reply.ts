@@ -3,6 +3,7 @@
 import { normalizePostalCode } from '../../domain/postal-code';
 import { sendKingfisherAway, wake } from './garden';
 import { prepareSendOff, sendOff } from './send-off';
+import { celebrate, type Reply, readReply, startSlip } from './slip';
 
 const ZIPCLOUD = 'https://zipcloud.ibsnet.co.jp/api/search?zipcode=';
 const SEND_FAILED = '送信できませんでした。通信の状態を確かめて、もう一度お送りください';
@@ -84,25 +85,30 @@ export function startReplyCard() {
   const replyForm = () => sheet.querySelector<HTMLFormElement>('form[data-reply-form]');
   const bringIntoView = (behavior: ScrollBehavior = 'smooth') =>
     sheet.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : behavior });
-  const first = replyForm();
-  if (first) showFieldsFor(first);
+  /** Sets up the form the card holds now, on load and after each swap. */
+  const startForm = () => {
+    const form = replyForm();
+    if (!form) return;
+    showFieldsFor(form);
+    startSlip(form);
+  };
+  startForm();
 
   /**
    * Puts the card the server drew in place of this one: thanks after a save, or the form with what to
    * fix. The kingfisher sends off a reply that someone attends when nobody did before it, whether it is
    * the first or a change of mind. Any other reply goes quietly.
    */
-  async function swapIn(next: Element) {
-    const attending = next.querySelector<HTMLElement>('[data-attending]')?.dataset.attending;
+  async function swapIn(next: Element, reply: Reply) {
+    const attending = next.querySelector('[data-attending]') !== null;
     const attendedBefore = sheet?.querySelector('[data-attending]') !== null;
     const swap = (scroll: ScrollBehavior) => {
       document.getElementById('reply')?.replaceWith(document.importNode(next, true));
-      const form = replyForm();
-      if (form) showFieldsFor(form);
+      startForm();
       bringIntoView(scroll);
     };
     if (attending && !attendedBefore && !reduceMotion) {
-      await sendOff(attending.split('\n'), () => {
+      await sendOff(reply, () => {
         sendKingfisherAway();
         swap('instant');
       });
@@ -128,13 +134,14 @@ export function startReplyCard() {
     const status = form.querySelector<HTMLElement>('[data-reply-status]');
     if (button) button.disabled = true;
     if (status) status.textContent = '送信しています…';
+    const reply = readReply(form);
     try {
       // A saved reply answers 303, which fetch follows to the page; any other answer is a page too.
       const response = await fetch(form.action, { method: 'POST', body: formBody(form) });
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       const next = page.getElementById('reply');
       if (!next) throw new Error(`The answer to the reply card had no card (${response.status})`);
-      await swapIn(next);
+      await swapIn(next, reply);
     } catch {
       if (status) status.textContent = SEND_FAILED;
       if (button) button.disabled = false;
@@ -146,6 +153,7 @@ export function startReplyCard() {
     const form = target.closest<HTMLFormElement>('form[data-reply-form]');
     if (!form || !target.matches('input[data-attendance]')) return;
     showFieldsFor(form);
+    if ((target as HTMLInputElement).value === 'yes') celebrate(target as HTMLInputElement);
     if (!reduceMotion) prepareSendOff();
   });
   sheet.addEventListener('input', (event) => {

@@ -31,7 +31,8 @@ export const contentSchema = z.strictObject({
   notes: z.array(z.strictObject({ title: text, body: text })),
   og: z.strictObject({ title: text, description: text }),
   // Images kept beside the content file, outside the repository. Paths are relative to the content file.
-  assets: z.strictObject({ seal: text }),
+  // Portraits of the couple, shown in this order. Without any, the page leaves the gallery out.
+  assets: z.strictObject({ seal: text, portraits: z.array(text).max(5).default([]) }),
 });
 
 export type Content = z.infer<typeof contentSchema>;

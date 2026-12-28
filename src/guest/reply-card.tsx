@@ -17,6 +17,7 @@ import {
   type ReplyFields,
 } from '../domain/reply-form';
 import { applicableGuestFields, guestFieldsFor, type MissingAnswer } from '../domain/required';
+import { Slip } from './slip';
 
 export type CardGuest = Guest & { nameJa: string };
 
@@ -105,15 +106,9 @@ function Heading({ replyBy }: { replyBy: string }) {
 }
 
 function Thanks({ guests, answers, sealUrl }: CardProps) {
-  const attending = guests.filter((g) => answers.guests.get(g.id)?.get('attendance') === 'yes');
-  const anyAttending = attending.length > 0;
+  const anyAttending = guests.some((g) => answers.guests.get(g.id)?.get('attendance') === 'yes');
   return (
-    <div
-      class="thanks"
-      tabindex={-1}
-      data-thanks
-      data-attending={anyAttending ? attending.map((g) => g.nameJa).join('\n') : undefined}
-    >
+    <div class="thanks" tabindex={-1} data-thanks data-attending={anyAttending ? '' : undefined}>
       <div class="tseal">
         <img src={sealUrl} alt="" draggable="false" />
       </div>
@@ -192,6 +187,9 @@ function ReplyForm(props: FormProps) {
       {invitationFields.map((field) => (
         <Input {...props} field={field} guestId={null} label={`${field.label}${REQUIRED_NOTES[field.required]}`} />
       ))}
+      <div class="reply-paper" aria-hidden="true" hidden data-reply-paper>
+        <Slip />
+      </div>
       <button class="send" type="submit">
         返信を送る
       </button>
@@ -216,7 +214,7 @@ function GuestFields(props: FormProps & { guest: CardGuest; solo: boolean }) {
   };
   const fields = guestFields.filter((f) => ifYes.includes(f) || ifNo.includes(f));
   return (
-    <fieldset class="guest" data-guest>
+    <fieldset class="guest" data-guest={`${guest.nameJa} 様`}>
       {!solo && (
         <legend>
           {`${guest.nameJa} 様`}
@@ -288,11 +286,18 @@ function Input(
       );
     case 'text':
       return (
-        <div class="field ln" data-when={when}>
+        <div class={guestId === null ? 'field ln letter' : 'field ln'} data-when={when}>
           <label for={id}>{label}</label>
           {notes}
           {input.multiline ? (
-            <textarea id={id} name={name} rows={3} maxlength={input.maxLength} aria-describedby={describedBy}>
+            <textarea
+              id={id}
+              name={name}
+              rows={guestId === null ? 5 : 2}
+              maxlength={input.maxLength}
+              aria-describedby={describedBy}
+              data-letter={guestId === null ? '' : undefined}
+            >
               {values[name] ?? ''}
             </textarea>
           ) : (
