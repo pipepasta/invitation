@@ -37,3 +37,9 @@ og:
   description: ご出欠のお返事をお願いいたします
 assets:
   seal: content.example.seal.webp
+  # Up to five, 4:5 upright, about 800x1000 px. The Worker carries them, so keep each under 200 KB, and
+  # save them without metadata: a phone's photo holds the place it was taken.
+  portraits:
+    - content.example.portrait-1.webp
+    - content.example.portrait-2.webp
+    - content.example.portrait-3.webp

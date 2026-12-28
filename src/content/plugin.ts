@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dirname, extname, resolve } from 'node:path';
+import { basename, dirname, extname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { parse } from 'yaml';
 import { z } from 'zod';
@@ -34,7 +34,8 @@ function readImage(file: string, name: string): Image {
  * Serves the private content file and RSVP_DEADLINE as `virtual:invitation-content`, to server code only.
  * A build needs both env vars; the dev server and tests fall back to the dummy example.
  * The seal image beside the content file goes into the client build under a hashed name, and the
- * module exports its URL, so the image never enters the repository.
+ * module exports its URL, so the image never enters the repository. The portraits stay in the server's
+ * module: under /assets/ anyone with the URL could see them.
  */
 export function invitationContent(): Plugin {
   let code = '';
@@ -59,10 +60,15 @@ export function invitationContent(): Plugin {
       }
       const { content, deadline } = result.data;
       seal = readImage(resolve(dirname(file), content.assets.seal), 'seal');
+      const portraits = content.assets.portraits.map((name) => {
+        const { fileName, type, source } = readImage(resolve(dirname(file), name), 'portrait');
+        return { name: basename(fileName), type, base64: source.toString('base64') };
+      });
       code = [
         `export const content = ${JSON.stringify(content)};`,
         `export const deadline = new Date(${deadline.getTime()});`,
         `export const sealUrl = ${JSON.stringify(`/${seal.fileName}`)};`,
+        `export const portraits = ${JSON.stringify(portraits)};`,
         '',
       ].join('\n');
     },

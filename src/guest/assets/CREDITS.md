@@ -15,6 +15,7 @@
 | ai/card.webp                                         | 耳付きの手漉き紙カード（無地） | 余白を詰め、アイボリーに色調整                                                           |
 | env-pocket.webp / env-flap.webp / env-flap-back.webp | 耳付きフラップの封筒の裏面     | フラップの縁に沿って本体とフラップに切り分け、フラップの裏に bosch/liner.webp の柄を合成 |
 | ../../../content.example.seal.webp                   | 文字のない金の封蝋（オリーブ） | 余白を詰め、右下に柔らかい影を付けた                                                     |
+| ../../../content.example.portrait-1〜3.webp          | お二人の写真のダミー           | 下の bosch/ の背景と動物を組み合わせた                                                   |
 
 生成画像の利用条件は OpenAI の利用規約に従います。
 

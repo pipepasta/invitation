@@ -83,21 +83,27 @@ export function sendKingfisherAway() {
   kingfisher.classList.add('waits');
 }
 
+let dust: HTMLCanvasElement | undefined;
+
+/** The canvas over the whole screen that gold dust is thrown on while the page is in use. */
+export function dustOverPage(): HTMLCanvasElement {
+  if (!dust) {
+    dust = document.createElement('canvas');
+    dust.className = 'tap-dust';
+    dust.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(dust);
+  }
+  return dust;
+}
+
 /** A tap on an animal: it answers in its own way, with a pinch of gold dust from where it was touched. */
 function startPlay() {
-  let dust: HTMLCanvasElement | undefined;
   document.addEventListener('click', (event) => {
     const pet = (event.target as HTMLElement).closest<HTMLElement>('[data-pet]');
     if (!pet?.classList.contains('settled') || pet.classList.contains('plays')) return;
     pet.classList.add('plays');
     pet.addEventListener('animationend', () => pet.classList.remove('plays'), { once: true });
-    if (!dust) {
-      dust = document.createElement('canvas');
-      dust.className = 'tap-dust';
-      dust.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(dust);
-    }
-    goldDust(dust, event.clientX, event.clientY, 14, 0.55);
+    goldDust(dustOverPage(), event.clientX, event.clientY, 14, 0.55);
   });
 }
 

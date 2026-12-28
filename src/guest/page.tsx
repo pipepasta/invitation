@@ -1,4 +1,4 @@
-import { content, sealUrl } from 'virtual:invitation-content';
+import { content, portraits, sealUrl } from 'virtual:invitation-content';
 import type { RenderAssetTags } from 'void';
 import { raw } from 'void/html';
 import type { Child } from 'void/jsx';
@@ -16,6 +16,7 @@ import {
 } from './format';
 import { images } from './images';
 import { SiteIcons } from './site-icons';
+import { Slip } from './slip';
 
 export const FONTS =
   'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500' +
@@ -170,6 +171,8 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, pr
               <div class="orb-fly" id="orbFly" aria-hidden="true">
                 <img src={images.orbRabbits} alt="" />
               </div>
+
+              {portraits.length > 0 && <Gallery token={invitation.token} />}
 
               <article class="sheet day" data-seed="22">
                 <img class="sprig sp-hp waits" data-pet="hoopoe" src={images.hoopoe} alt="" />
@@ -386,6 +389,39 @@ function Today({ now }: { now: Date }) {
   );
 }
 
+/** The couple's portraits in gold frames, side by side in a row to swipe through. */
+function Gallery({ token }: { token: string }) {
+  return (
+    <section class="gallery" id="gallery" aria-label="お二人の写真">
+      <div class="row" tabindex={0}>
+        {portraits.map(({ name }, i) => (
+          <img
+            class="framed"
+            src={`/i/${token}/portraits/${name}`}
+            alt={`お二人の写真 ${i + 1}`}
+            width={800}
+            height={1000}
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+          />
+        ))}
+      </div>
+      {portraits.length > 1 && (
+        <>
+          <button type="button" class="turn prev" data-turn="-1" aria-label="前の写真"></button>
+          <button type="button" class="turn next" data-turn="1" aria-label="次の写真"></button>
+          <p class="pips" aria-hidden="true">
+            {portraits.map((_, i) => (
+              <i class={i === 0 ? 'on' : undefined}></i>
+            ))}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** The venue painting, with its boat, birds and window light as parts the page can move. */
 function Venue() {
   return (
@@ -400,7 +436,7 @@ function Venue() {
   );
 }
 
-/** What the client plays once a reply is saved: a card, and the envelope it goes back to the couple in. */
+/** What the client plays once a reply is saved: the reply on a card, and the envelope it goes back to the couple in. */
 function SendOff({ names }: { names: readonly string[] }) {
   return (
     <template id="sendoff">
@@ -411,15 +447,7 @@ function SendOff({ names }: { names: readonly string[] }) {
           <div class="slot">
             <div class="card">
               <div class="ct">
-                <p class="tw">Kindly reply</p>
-                <p class="yes">
-                  <span class="foil">Joyfully</span>
-                  <span class="foil">accepts</span>
-                </p>
-                <svg class="tick" viewBox="0 0 24 24" aria-hidden="true">
-                  <path pathLength="1" d="M4 13l5 6L21 2" />
-                </svg>
-                <p class="who" data-names></p>
+                <Slip />
               </div>
             </div>
           </div>
