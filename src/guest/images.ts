@@ -11,6 +11,7 @@ import giraffe from './assets/bosch/giraffe.webp';
 import goldfinch from './assets/bosch/goldfinch.webp';
 import hoopoe from './assets/bosch/hoopoe.webp';
 import kingfisher from './assets/bosch/kingfisher.webp';
+import kingfisherFlight from './assets/bosch/kingfisher-flight.webp';
 import liner from './assets/bosch/liner.webp';
 import orbRabbits from './assets/bosch/orb-rabbits.webp';
 import owl from './assets/bosch/owl.webp';
@@ -44,6 +45,7 @@ export const images = {
   goldfinch,
   hoopoe,
   kingfisher,
+  kingfisherFlight,
   liner,
   orbRabbits,
   owl,

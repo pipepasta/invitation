@@ -1,6 +1,7 @@
 // The guest page's client. It reads everything it needs from the page; the content module is
 // server-only and the build refuses it here.
 import './guest/guest.css';
+import { startGarden } from './guest/client/garden';
 import { cardInEnvelope, startOpening } from './guest/client/opening';
 import { bakePapers, type PaperKind } from './guest/client/paper';
 import { startReplyCard } from './guest/client/reply';
@@ -19,7 +20,8 @@ if (card) {
     papers.set(sheet, ['sheet', Number(sheet.dataset.seed)]);
   }
   const cardDecoded = bakePapers(papers);
-  if (stage && copy) startOpening(stage, card, copy, cardDecoded);
+  if (stage && copy) startOpening(stage, card, copy, cardDecoded, startGarden);
+  else startGarden();
   startReplyCard();
   startOrb();
   startCountdown();

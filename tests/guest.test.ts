@@ -311,6 +311,36 @@ describe('sending the reply card', () => {
     expect(html).toContain('当日お会いできるのを楽しみにしています');
   });
 
+  it('names only the guests who attend for the send-off', async () => {
+    const { token, guestIds } = await invitation([
+      { name: '試験 太郎', kind: 'adult' },
+      { name: '試験 花子', kind: 'adult' },
+      { name: '試験 次郎', kind: 'adult' },
+    ]);
+    const [taro, hanako, jiro] = guestIds;
+    await send(token, {
+      ...(await card(token)),
+      [`g.${taro}.attendance`]: 'yes',
+      [`g.${hanako}.attendance`]: 'no',
+      [`g.${jiro}.attendance`]: 'yes',
+      ...address,
+    });
+
+    const html = await (await guest(`/i/${token}`)).text();
+
+    expect(attr(html, /data-attending="([^"]*)"/)?.split('\n')).toEqual(['試験 太郎', '試験 次郎']);
+  });
+
+  it('thanks guests who all decline quietly, with nobody named for a send-off', async () => {
+    const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
+    await send(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });
+
+    const html = await (await guest(`/i/${token}`)).text();
+
+    expect(html).toContain('ご連絡ありがとうございます');
+    expect(html).not.toContain('data-attending');
+  });
+
   it('appends nothing for a card sent with nothing changed', async () => {
     const { token, guestIds } = await invitation([{ name: '試験 太郎', kind: 'adult' }]);
     await send(token, { ...(await card(token)), [`g.${guestIds[0]}.attendance`]: 'no' });

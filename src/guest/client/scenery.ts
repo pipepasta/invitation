@@ -1,4 +1,4 @@
-// The moving parts of the page around the cards: the rabbits' orb and the countdown.
+// The rabbits' orb and the countdown.
 import { countdown } from '../format';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;

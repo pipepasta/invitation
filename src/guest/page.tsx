@@ -89,9 +89,9 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
           <main>
             <section class="hero" aria-label="招待状">
               <div class="hw">
-                <img class="sprig sp-s" src={images.strawberry} alt="" />
-                <img class="sprig sp-uni" src={images.unicorn} alt="" />
-                <div class="print" id="print">
+                <img class="sprig sp-s" data-pet="strawberry" data-depth="-0.09" src={images.strawberry} alt="" />
+                <img class="sprig sp-uni" data-pet="unicorn" data-depth="-0.05" src={images.unicorn} alt="" />
+                <div class="print" id="print" data-depth="0.07">
                   <span class="pat"></span>
                 </div>
                 <article class="card" id="inv">
@@ -127,7 +127,13 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
                   : 'Thank you for celebrating with us'}
               </p>
               <div class="cd" role="timer" data-until={event.startsAt}>
-                <img class="perch" src={images.cherries} alt="" style="left:-22px;top:-48px;width:78px;rotate:-10deg" />
+                <img
+                  class="perch"
+                  data-pet="cherries"
+                  src={images.cherries}
+                  alt=""
+                  style="left:-22px;top:-48px;width:78px;rotate:-10deg"
+                />
                 <div>
                   <b class="foil" data-cd="days">
                     {String(left.days)}
@@ -157,7 +163,7 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
 
             <div class="sheets">
               <article class="sheet msg" data-seed="21">
-                <img class="perch pc-gf" src={images.goldfinch} alt="" />
+                <img class="perch pc-gf waits" data-pet="goldfinch" src={images.goldfinch} alt="" />
                 <h2>
                   <span class="foil">With Gratitude</span>
                 </h2>
@@ -177,7 +183,7 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
               </div>
 
               <article class="sheet day" data-seed="22">
-                <img class="sprig sp-hp" src={images.hoopoe} alt="" />
+                <img class="sprig sp-hp waits" data-pet="hoopoe" src={images.hoopoe} alt="" />
                 <h2>
                   <span class="foil">The Day</span>
                 </h2>
@@ -201,7 +207,7 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
               </article>
 
               <article class="sheet venue" data-seed="23">
-                <img class="sprig sp-bb" src={images.blackberry} alt="" />
+                <img class="sprig sp-bb" data-pet="blackberry" src={images.blackberry} alt="" />
                 <h2>
                   <span class="foil">The Venue</span>
                 </h2>
@@ -247,7 +253,7 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
 
               {notes.length > 0 && (
                 <article class="sheet notes" data-seed="24">
-                  <img class="perch pc-owl" src={images.owl} alt="" />
+                  <img class="perch pc-owl waits" data-pet="owl" src={images.owl} alt="" />
                   <h2>
                     <span class="foil">Notes</span>
                   </h2>
@@ -262,14 +268,14 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
               )}
 
               <article class="sheet rsvp" id="rsvp" data-seed="25">
-                <img class="perch pc-kf" src={images.kingfisher} alt="" />
+                <img class="perch pc-kf waits" data-pet="kingfisher" src={images.kingfisher} alt="" />
                 {children}
               </article>
             </div>
 
             <section class="end">
-              <img class="beast b-l" src={images.giraffe} alt="" />
-              <img class="beast b-r" src={images.elephant} alt="" />
+              <img class="beast b-l" data-pet="giraffe" src={images.giraffe} alt="" />
+              <img class="beast b-r" data-pet="elephant" src={images.elephant} alt="" />
               <div class="eseal">
                 <img src={sealUrl} alt="" draggable="false" />
               </div>
@@ -283,10 +289,52 @@ export function GuestPage({ assetTags, origin, invitation, envelope, preview, no
               </p>
             </section>
           </main>
+          {!preview && <SendOff names={names} />}
           {raw(assetTags.body)}
         </body>
       </html>
     </>
+  );
+}
+
+/** What the client plays once a reply is saved: a card, and the envelope it goes back to the couple in. */
+function SendOff({ names }: { names: readonly string[] }) {
+  return (
+    <template id="sendoff">
+      <div class="sendoff" aria-hidden="true">
+        <div class="env">
+          <span class="esh"></span>
+          <span class="eb"></span>
+          <div class="slot">
+            <div class="card">
+              <div class="ct">
+                <p class="tw">Kindly reply</p>
+                <p class="yes">
+                  <span class="foil">Joyfully</span>
+                  <span class="foil">accepts</span>
+                </p>
+                <svg class="tick" viewBox="0 0 24 24" aria-hidden="true">
+                  <path pathLength="1" d="M4 13l5 6L21 2" />
+                </svg>
+                <p class="who" data-names></p>
+              </div>
+            </div>
+          </div>
+          <span class="pk"></span>
+          <p class="to">
+            <span class="foil">{`${names[0]} & ${names[1]}`}</span>
+          </p>
+          <span class="flap">
+            <i class="fr"></i>
+            <i class="bk"></i>
+          </span>
+          <span class="seal">
+            <img src={sealUrl} alt="" />
+          </span>
+        </div>
+        <canvas></canvas>
+      </div>
+    </template>
   );
 }
 
