@@ -29,6 +29,7 @@
 | bosch/venue.webp                                                                           | 会場カードの挿絵（イメージ）                                                                      |
 | bosch/unicorn.webp、giraffe.webp、elephant.webp、owl.webp、goldfinch.webp、kingfisher.webp | 動物と鳥のステッカー                                                                              |
 | bosch/strawberry.webp、cherries.webp、blackberry.webp、hoopoe.webp                         | 果物と小鳥のステッカー                                                                            |
+| bosch/kingfisher-flight.webp                                                               | 飛ぶカワセミの羽ばたき3コマ（上げる・中ほど・下げる）。くちばしの先をそろえて横1列に並べた        |
 | bosch/orb-rabbits.webp                                                                     | 透明な球体。中に寄り添う2匹の白いウサギ（絵の中の恋人たちの代わり）                               |
 | bosch/triptych-closed.webp                                                                 | トップと404の、閉じた三連祭壇画の外側：灰色の単色で描いた玻璃球の中の世界（神の姿は含めない指定） |
 | bosch/wing-left.webp                                                                       | 扉の内側・左：楽園の泉、キリン、ゾウ、ユニコーン                                                  |

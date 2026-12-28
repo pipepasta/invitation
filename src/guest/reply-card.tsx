@@ -105,9 +105,15 @@ function Heading({ replyBy }: { replyBy: string }) {
 }
 
 function Thanks({ guests, answers, sealUrl }: CardProps) {
-  const anyAttending = guests.some((g) => answers.guests.get(g.id)?.get('attendance') === 'yes');
+  const attending = guests.filter((g) => answers.guests.get(g.id)?.get('attendance') === 'yes');
+  const anyAttending = attending.length > 0;
   return (
-    <div class="thanks" tabindex={-1} data-thanks>
+    <div
+      class="thanks"
+      tabindex={-1}
+      data-thanks
+      data-attending={anyAttending ? attending.map((g) => g.nameJa).join('\n') : undefined}
+    >
       <div class="tseal">
         <img src={sealUrl} alt="" draggable="false" />
       </div>
