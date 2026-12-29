@@ -35,6 +35,7 @@ import wingRight from './assets/bosch/wing-right.webp';
 import envFlap from './assets/env-flap.webp';
 import envFlapBack from './assets/env-flap-back.webp';
 import envPocket from './assets/env-pocket.webp';
+import envShadow from './assets/env-shadow.webp';
 import appleTouchIcon from './assets/icons/apple-touch-icon.png';
 // ?no-inline: small enough that Vite would turn it into a data URL otherwise.
 import favicon from './assets/icons/favicon.png?no-inline';
@@ -49,6 +50,7 @@ export const images = {
   envFlap,
   envFlapBack,
   envPocket,
+  envShadow,
   favicon,
   fig,
   frame,
