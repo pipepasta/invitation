@@ -67,6 +67,7 @@ export function startOpening(
     images.envPocket,
     images.envFlap,
     images.envFlapBack,
+    images.envShadow,
     images.liner,
     images.garden,
     sealImage.src,

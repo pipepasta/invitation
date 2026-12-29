@@ -16,7 +16,15 @@ export function prepareSendOff() {
   const seal = template()?.content.querySelector<HTMLImageElement>('.seal img')?.src;
   if (!seal || art) return;
   art = Promise.all(
-    [images.envPocket, images.envFlap, images.envFlapBack, images.liner, images.kingfisherFlight, seal].map(decoded),
+    [
+      images.envPocket,
+      images.envFlap,
+      images.envFlapBack,
+      images.envShadow,
+      images.liner,
+      images.kingfisherFlight,
+      seal,
+    ].map(decoded),
   );
 }
 
