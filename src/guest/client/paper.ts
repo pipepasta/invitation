@@ -1,13 +1,12 @@
-// Paper for the cards, drawn once per size on a canvas behind each one: the generated deckle-edged
-// card for the invitation and the print behind it, the photographed paper cut to a deckled shape
-// for the information sheets, and gold foil frames on top. Ported from the design mock.
+// Paper for the cards, drawn once per size on a canvas behind each one: the generated card with its
+// gold border and relief for the invitation, the photographed paper cut straight for the print behind
+// it, and the same paper with a deckled edge and a gold foil frame for the information sheets.
 import { images } from '../images';
 
 export type PaperKind = 'inv' | 'print' | 'sheet';
 
 const DPR = Math.min(devicePixelRatio || 1, 2);
 const MARGIN = 40;
-const LEAF = new Path2D('M0 0C5 -3.6 15 -3.6 24 0C15 3.6 5 3.6 0 0Z');
 
 /** A small seeded random number generator, so every sheet keeps its own edge from one drawing to the next. */
 function seeded(seed: number): () => number {
@@ -44,31 +43,10 @@ function deckle(w: number, h: number, amp: number, random: () => number): Path2D
   return path;
 }
 
-function sprigPath(x0: number, y0: number, x1: number, y1: number, bend: number, n: number, size: number) {
-  const cx = (x0 + x1) / 2 - (y1 - y0) * bend;
-  const cy = (y0 + y1) / 2 + (x1 - x0) * bend;
-  const leaves = new Path2D();
-  const stem = new Path2D();
-  stem.moveTo(x0, y0);
-  stem.quadraticCurveTo(cx, cy, x1, y1);
-  for (let i = 0; i <= n; i++) {
-    const t = i === n ? 1 : (i + 0.7) / (n + 0.5);
-    const u = 1 - t;
-    const bx = u * u * x0 + 2 * u * t * cx + t * t * x1;
-    const by = u * u * y0 + 2 * u * t * cy + t * t * y1;
-    const angle =
-      (Math.atan2(2 * u * (cy - y0) + 2 * t * (y1 - cy), 2 * u * (cx - x0) + 2 * t * (x1 - cx)) * 180) / Math.PI;
-    const s = (size * (1 - 0.3 * t)) / 24;
-    const turn = i === n ? 0 : i % 2 ? 40 : -40;
-    leaves.addPath(
-      LEAF,
-      new DOMMatrix()
-        .translateSelf(bx, by)
-        .rotateSelf(angle + turn)
-        .scaleSelf(s, s),
-    );
-  }
-  return { leaves, stem };
+function straight(w: number, h: number): Path2D {
+  const path = new Path2D();
+  path.rect(0, 0, w, h);
+  return path;
 }
 
 function foilGradient(x: CanvasRenderingContext2D, w: number, h: number): CanvasGradient {
@@ -85,51 +63,17 @@ function foilGradient(x: CanvasRenderingContext2D, w: number, h: number): Canvas
   return g;
 }
 
-/** The gold foil: a double frame and an olive sprig on the invitation, a single frame on a sheet. */
-function ornament(x: CanvasRenderingContext2D, w: number, h: number, kind: PaperKind, inset: number) {
-  const g = foilGradient(x, w, h);
-  const foil = (draw: () => void) => {
-    x.save();
-    x.strokeStyle = g;
-    x.fillStyle = g;
-    x.shadowColor = 'rgba(90,65,25,.4)';
-    x.shadowOffsetX = 0.5 * DPR;
-    x.shadowOffsetY = 0.7 * DPR;
-    x.shadowBlur = 0.6 * DPR;
-    draw();
-    x.restore();
-  };
-  if (kind === 'inv') {
-    const b1 = inset * w;
-    const b2 = (inset + 0.013) * w;
-    foil(() => {
-      x.lineWidth = 1.1;
-      x.strokeRect(b1, b1, w - 2 * b1, h - 2 * b1);
-      x.lineWidth = 0.6;
-      x.strokeRect(b2, b2, w - 2 * b2, h - 2 * b2);
-    });
-    const sprig = sprigPath(0.49 * w, 0.145 * w, 0.39 * w, 0.07 * w, -0.3, 5, 0.038 * w);
-    const mirror = new DOMMatrix([-1, 0, 0, 1, w, 0]);
-    const leaves = new Path2D();
-    const stems = new Path2D();
-    leaves.addPath(sprig.leaves);
-    leaves.addPath(sprig.leaves, mirror);
-    stems.addPath(sprig.stem);
-    stems.addPath(sprig.stem, mirror);
-    foil(() => {
-      x.lineWidth = 0.9;
-      x.fill(leaves);
-      x.stroke(stems);
-      x.beginPath();
-      x.arc(0.5 * w, 0.15 * w, 0.009 * w, 0, 7);
-      x.fill();
-    });
-  } else if (kind === 'sheet') {
-    foil(() => {
-      x.lineWidth = 0.7;
-      x.strokeRect(12, 12, w - 24, h - 24);
-    });
-  }
+/** The single gold foil frame on a sheet. */
+function foilFrame(x: CanvasRenderingContext2D, w: number, h: number) {
+  x.save();
+  x.strokeStyle = foilGradient(x, w, h);
+  x.shadowColor = 'rgba(90,65,25,.4)';
+  x.shadowOffsetX = 0.5 * DPR;
+  x.shadowOffsetY = 0.7 * DPR;
+  x.shadowBlur = 0.6 * DPR;
+  x.lineWidth = 0.7;
+  x.strokeRect(12, 12, w - 24, h - 24);
+  x.restore();
 }
 
 const paper = { photo: new Image(), card: new Image(), photoReady: false, cardReady: false };
@@ -153,7 +97,7 @@ function bake(el: HTMLElement, kind: PaperKind, seed: number) {
   if (!x) return;
   x.scale(DPR, DPR);
   x.translate(MARGIN, MARGIN);
-  if ((kind === 'inv' || kind === 'print') && paper.cardReady) {
+  if (kind === 'inv' && paper.cardReady) {
     x.save();
     x.shadowColor = 'rgba(14,20,10,.45)';
     x.shadowBlur = 26 * DPR;
@@ -164,13 +108,14 @@ function bake(el: HTMLElement, kind: PaperKind, seed: number) {
     x.shadowOffsetY = 1.5 * DPR;
     x.drawImage(paper.card, 0, 0, w, h);
     x.restore();
-    ornament(x, w, h, kind, 0.058);
     return;
   }
   const random = seeded(seed);
-  const base = kind === 'inv' ? '#fbf8f1' : '#f9f5ec';
-  const edge = deckle(w, h, 3.2, random);
-  const fringe = deckle(w, h, 1.1, random);
+  // The invitation's own colour, for the moment before its image has decoded.
+  const base = kind === 'inv' ? '#fdf4e4' : '#f9f5ec';
+  const cut = (amp: number) => (kind === 'sheet' ? deckle(w, h, amp, random) : straight(w, h));
+  const edge = cut(3.2);
+  const fringe = cut(1.1);
   const pattern = paper.photoReady ? x.createPattern(paper.photo, 'repeat') : null;
   pattern?.setTransform(new DOMMatrix().scaleSelf(0.5, 0.5));
   const vignette = x.createRadialGradient(w * 0.35, h * 0.3, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
@@ -207,7 +152,7 @@ function bake(el: HTMLElement, kind: PaperKind, seed: number) {
   x.lineWidth = 1.1;
   x.stroke(edge);
   x.restore();
-  ornament(x, w, h, kind, 0.045);
+  if (kind === 'sheet') foilFrame(x, w, h);
 }
 
 /**
