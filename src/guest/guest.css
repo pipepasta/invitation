@@ -436,7 +436,7 @@ summary:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 17cqw 11cqw 9cqw;
+  padding: 12cqw 11cqw;
   text-align: center;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
 }
@@ -1998,7 +1998,9 @@ img[data-pet].settled {
 .sendoff .slip {
   gap: 5cqw;
 }
+/* The message stays clear of the vines on the sides of the card. */
 .sendoff .slip .words {
+  margin: 0 5cqw;
   -webkit-line-clamp: 5;
 }
 .sendoff .slip:has(.who > :nth-child(3)) {
